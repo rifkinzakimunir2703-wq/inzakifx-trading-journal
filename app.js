@@ -419,17 +419,17 @@
   const accRowsHTML=l=>l.map(a=>`<label class="accRow"><input type="checkbox" data-acc="${esc(a.id)}"><span>${esc(a.firm)} — ${esc(a.account_name)}</span><input type="number" step="any" data-risk placeholder="Risk $"><input type="number" step="any" data-pl placeholder="P/L $ (auto R×risk)"></label>`).join('')||'<p class="muted">Belum ada akun berjalan. Catat ke jurnal strategi saja, atau tambah akun dulu.</p>';
   function openTrade(strat){
     tMode='new';tEditId=null;$('tradeForm').reset();setText('tradeTitle','Catat Trade');$('tAccList').innerHTML=accRowsHTML(accounts.filter(a=>!isArch(a)));
-    ['tIdeaBox','tAccBox','tMakeLbl'].forEach(i=>show(i,true));$('tDate').value=dayKey(new Date());$('tStrategy').value=strat||STRATS[0].k;$('tPair').value='';togglePair();msg('tradeMsg','');show('tradeModal',true);
+    ['tIdeaBox','tAccBox','tMakeLbl'].forEach(i=>show(i,true));$('tDate').value=dayKey(new Date());{const n=new Date();$('tTime').value=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0')}$('tStrategy').value=strat||STRATS[0].k;$('tPair').value='';togglePair();msg('tradeMsg','');show('tradeModal',true);
   }
   function editIdea(id){
     const t=ideas.find(x=>x.id===id);if(!t)return;tMode='idea';tEditId=id;$('tradeForm').reset();setText('tradeTitle','Edit Jurnal Strategi');
     show('tIdeaBox',true);show('tAccBox',false);show('tMakeLbl',false);const sel=$('tStrategy'),lm=String(t.strategy||'').match(/^Lainnya\s+(.+)$/);if(lm){sel.value='Lainnya';$('tPair').value=lm[1]}else{if(![...sel.options].some(o=>o.value===t.strategy))sel.add(new Option(t.strategy,t.strategy));
-    sel.value=t.strategy;$('tPair').value=''}togglePair();$('tDate').value=dayKey(t.trade_date)||'';$('tSide').value=t.side||'BUY';$('tSession').value=t.session||'';$('tTF').value=t.timeframe||'';$('tR').value=t.r_result??'';$('tNotes').value=t.notes||'';msg('tradeMsg','');show('tradeModal',true);
+    sel.value=t.strategy;$('tPair').value=''}togglePair();$('tDate').value=dayKey(t.trade_date)||'';{const n=new Date(t.trade_date);$('tTime').value=isNaN(n)?'':String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0')}$('tSide').value=t.side||'BUY';$('tSession').value=t.session||'';$('tTF').value=t.timeframe||'';$('tR').value=t.r_result??'';$('tNotes').value=t.notes||'';msg('tradeMsg','');show('tradeModal',true);
   }
   async function saveTrade(e){
     e.preventDefault();if(!user)return msg('tradeMsg','Login admin diperlukan.');
     const dv=$('tDate').value,old=tMode==='idea'?ideas.find(x=>x.id===tEditId):null,r=parseFloat($('tR').value);
-    const base={trade_date:dv?new Date(dv+'T12:00:00').toISOString():(old?.trade_date||new Date().toISOString()),strategy:stratName(),side:$('tSide').value,session:$('tSession').value.trim(),timeframe:$('tTF').value.trim(),notes:$('tNotes').value.trim()};
+    const base={trade_date:dv?new Date(dv+'T'+($('tTime').value||'12:00')+':00').toISOString():(old?.trade_date||new Date().toISOString()),strategy:stratName(),side:$('tSide').value,session:$('tSession').value.trim(),timeframe:$('tTF').value.trim(),notes:$('tNotes').value.trim()};
     if(tMode==='idea'){if(!Number.isFinite(r))return msg('tradeMsg','Isi hasil dalam R.');msg('tradeMsg','Menyimpan...');const {error}=await sb.from('strategy_trades').update({...base,r_result:r}).eq('id',tEditId).eq('user_id',user.id);if(error)return msg('tradeMsg',error.message);show('tradeModal',false);await loadAll(true);return}
     const makeIdea=$('tMakeIdea').checked;
     const picks=[...document.querySelectorAll('#tAccList .accRow')].filter(l=>l.querySelector('[data-acc]').checked).map(l=>{const risk=parseFloat(l.querySelector('[data-risk]').value),pl=parseFloat(l.querySelector('[data-pl]').value);return {id:l.querySelector('[data-acc]').dataset.acc,risk:Number.isFinite(risk)?risk:0,pl:Number.isFinite(pl)?pl:(Number.isFinite(risk)&&Number.isFinite(r)?+(risk*r).toFixed(2):NaN)}});

@@ -9,6 +9,7 @@ const D=()=>window.INZAKI_DATA?window.INZAKI_DATA():{ideas:[],trades:[],accounts
 const dk=t=>{const d=new Date(t);return isNaN(d)?'':d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const fdate=t=>{const d=new Date(t);return isNaN(d)?'-':String(d.getDate()).padStart(2,'0')+' '+MON[d.getMonth()]+' '+d.getFullYear()};
 const sdate=t=>{const d=new Date(t);return isNaN(d)?'-':d.getDate()+' '+MON[d.getMonth()].slice(0,3)};
+const jam=t=>{const z=new Date(t.trade_date);if(isNaN(z))return'-';const h=z.getHours(),m=z.getMinutes();return(h===12&&m===0)?'-':String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')};
 const fR=v=>(v>0?'+':'')+v.toFixed(2)+'R',fM=v=>(v<0?'-':v>0?'+':'')+'$'+Math.abs(v).toFixed(2);
 const money=v=>'$'+Number(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const stat=r=>r>0?'TP':r<0?'SL':'BE';
@@ -193,13 +194,17 @@ async function build(T,UI){
     x.fillStyle=!has?'#fff':S.net>=0?G:NEG;x.font='800 110px Outfit';x.fillText(has?fm(S.net):'-',92,450,880);
     tiles3(560,150,[['TRADE',String(S.n)],['WIN RATE',has?Math.round(S.wr)+'%':'-'],['PROFIT FACTOR',has?fpf(S):'-']]);
     if(!has)ph('Tidak ada trade pada tanggal ini');
-    else{x.fillStyle='#0f1a16';rr(x,56,740,968,540,32);x.fill();x.font='600 20px Outfit';x.fillStyle='#8fa69c';
-      [['PAIR',92,'l'],['ARAH',420,'l'],[SRC==='R'?'SESI':'AKUN',560,'l'],['HASIL',988,'r']].forEach(q=>{x.textAlign=q[2]==='r'?'right':'left';x.fillText(q[0],q[1],786)});
-      rows.slice(0,6).forEach((t,k)=>{const y=850+k*72,acc=d.accounts.find(a=>a.id===t.account_id);
-        if(k){x.strokeStyle='#18221d';x.lineWidth=2;x.beginPath();x.moveTo(92,y-36);x.lineTo(988,y-36);x.stroke()}
-        x.textAlign='left';x.fillStyle='#fff';x.font='600 28px Outfit';x.fillText(pairOf(t),92,y,300);x.fillStyle='#d5dbd8';x.font='400 26px Outfit';x.fillText(t.side||'-',420,y,120);x.fillText(SRC==='R'?(t.session||'-'):(acc?aName(d,acc):'-'),560,y,260);
-        const v=val(t);x.textAlign='right';x.fillStyle=v>=0?G:NEG;x.font='800 32px Outfit';x.fillText(fm(v),988,y)});
-      x.textAlign='left';if(rows.length>6){x.fillStyle=MU;x.font='400 22px Outfit';x.fillText('+ '+(rows.length-6)+' trade lainnya',92,1262)}}
+    else{x.fillStyle='#0f1a16';rr(x,56,740,968,590,32);x.fill();x.font='600 20px Outfit';x.fillStyle='#8fa69c';
+      [['JAM',84,'l'],['PAIR',170,'l'],['STRATEGI',350,'l'],['AKUN',620,'l'],['HASIL',996,'r']].forEach(q=>{x.textAlign=q[2]==='r'?'right':'left';x.fillText(q[0],q[1],786)});
+      rows.slice(0,6).forEach((t,k)=>{const y=846+k*78;
+        if(k){x.strokeStyle='#18221d';x.lineWidth=2;x.beginPath();x.moveTo(84,y-39);x.lineTo(996,y-39);x.stroke()}
+        const an=SRC==='R'?d.trades.filter(z=>z.idea_id===t.id).map(z=>d.accounts.find(a=>a.id===z.account_id)).filter(Boolean).map(a=>aName(d,a)):[(d.accounts.find(a=>a.id===t.account_id)?aName(d,d.accounts.find(a=>a.id===t.account_id)):'')].filter(Boolean);
+        x.textAlign='left';x.fillStyle=MU;x.font='400 24px Outfit';x.fillText(jam(t),84,y,80);
+        x.fillStyle='#fff';x.font='700 28px Outfit';x.fillText(pairOf(t),170,y-12,170);x.fillStyle=MU;x.font='400 20px Outfit';x.fillText((t.side||'-')+(t.session?' · '+t.session:''),170,y+18,170);
+        x.fillStyle='#d5dbd8';x.font='400 24px Outfit';x.fillText(t.strategy||'-',350,y,250);
+        x.fillText(an.length?an.slice(0,2).join(', ')+(an.length>2?' +'+(an.length-2):''):'-',620,y,190);
+        const v=val(t);x.textAlign='right';x.fillStyle=v>=0?G:NEG;x.font='800 28px Outfit';x.fillText(fm(v),996,y)});
+      x.textAlign='left';if(rows.length>6){x.fillStyle=MU;x.font='400 22px Outfit';x.fillText('+ '+(rows.length-6)+' trade lainnya',84,1302)}}
     foot();
     cap=capTxt(has?['Rekap harian '+fdate(dv)+(F.pair?' · '+F.pair:''),'Net '+fm(S.net)+' dari '+S.n+' trade, win rate '+Math.round(S.wr)+'%']:['Rekap harian '+fdate(dv)+': tidak ada trade (disiplin menunggu setup)'],F.pair)}
 
