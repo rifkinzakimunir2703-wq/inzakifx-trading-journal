@@ -161,25 +161,25 @@
       c.addEventListener('pointermove',mv);c.addEventListener('pointerdown',mv);
       c.addEventListener('pointerleave',()=>{const st=c._st;if(st)drawChart(c,st.rows,st.fmt)});
     }
-    if(!rows.length){c._geo=null;x.fillStyle='#8a94a3';x.font='13px Inter,system-ui,sans-serif';x.textAlign='center';x.fillText('Belum ada data trade',w/2,h/2);return}
+    if(!rows.length){c._geo=null;x.fillStyle='#93a29a';x.font='13px Inter,system-ui,sans-serif';x.textAlign='center';x.fillText('Belum ada data trade',w/2,h/2);return}
     let eq=0;const pts=[0];rows.forEach(t=>{eq+=Number(t.pl)||0;pts.push(eq)});
     let min=Math.min(...pts,0),max=Math.max(...pts,0);if(min===max){min-=1;max+=1}
     const padL=42,padR=10,padT=12,padB=12,pw=w-padL-padR,ph=h-padT-padB,n=pts.length;
     c._geo={padL,pw,n};
     const X=i=>padL+(n>1?i/(n-1):0)*pw,Y=v=>padT+ph-(v-min)/(max-min)*ph;
     x.lineWidth=1;x.font='10px Inter,system-ui,sans-serif';x.textAlign='right';
-    for(let i=0;i<=3;i++){const v=max-(max-min)*i/3,y=Y(v);x.strokeStyle='#1a222c';x.beginPath();x.moveTo(padL,y);x.lineTo(w-padR,y);x.stroke();x.fillStyle='#6f7a89';x.fillText(fmtShort(v),padL-6,y+3)}
-    const col=eq>=0?'#35d07f':'#f0766b',y0=Y(0);
-    if(min<0&&max>0){x.setLineDash([4,4]);x.strokeStyle='#2a3340';x.beginPath();x.moveTo(padL,y0);x.lineTo(w-padR,y0);x.stroke();x.setLineDash([])}
+    for(let i=0;i<=3;i++){const v=max-(max-min)*i/3,y=Y(v);x.strokeStyle='#141b18';x.beginPath();x.moveTo(padL,y);x.lineTo(w-padR,y);x.stroke();x.fillStyle='#6f7a89';x.fillText(fmtShort(v),padL-6,y+3)}
+    const col=eq>=0?'#16D99A':'#f0766b',y0=Y(0);
+    if(min<0&&max>0){x.setLineDash([4,4]);x.strokeStyle='#2d3531';x.beginPath();x.moveTo(padL,y0);x.lineTo(w-padR,y0);x.stroke();x.setLineDash([])}
     const gr=x.createLinearGradient(0,padT,0,padT+ph);gr.addColorStop(0,col+'33');gr.addColorStop(1,col+'00');
     x.beginPath();pts.forEach((v,i)=>i?x.lineTo(X(i),Y(v)):x.moveTo(X(i),Y(v)));x.lineTo(X(n-1),y0);x.lineTo(X(0),y0);x.closePath();x.fillStyle=gr;x.fill();
     x.beginPath();pts.forEach((v,i)=>i?x.lineTo(X(i),Y(v)):x.moveTo(X(i),Y(v)));x.strokeStyle=col;x.lineWidth=2.2;x.lineJoin='round';x.stroke();
-    if(hi!=null&&hi<n){const px=X(hi),py=Y(pts[hi]);x.strokeStyle='#3a4656';x.lineWidth=1;x.beginPath();x.moveTo(px,padT);x.lineTo(px,padT+ph);x.stroke();x.fillStyle=col;x.beginPath();x.arc(px,py,4,0,7);x.fill();
+    if(hi!=null&&hi<n){const px=X(hi),py=Y(pts[hi]);x.strokeStyle='#3f4a45';x.lineWidth=1;x.beginPath();x.moveTo(px,padT);x.lineTo(px,padT+ph);x.stroke();x.fillStyle=col;x.beginPath();x.arc(px,py,4,0,7);x.fill();
       const txt=(hi?'Trade '+hi:'Awal')+'  '+fmt(pts[hi]);x.font='12px Inter,system-ui,sans-serif';const tw=x.measureText(txt).width+16;const bx=Math.max(padL,Math.min(w-padR-tw,px-tw/2));
-      x.fillStyle='#0e1319';x.strokeStyle='#2a3340';x.beginPath();if(x.roundRect)x.roundRect(bx,padT,tw,24,6);else x.rect(bx,padT,tw,24);x.fill();x.stroke();x.fillStyle='#e6e9ee';x.textAlign='left';x.fillText(txt,bx+8,padT+16)}
+      x.fillStyle='#080d0b';x.strokeStyle='#2d3531';x.beginPath();if(x.roundRect)x.roundRect(bx,padT,tw,24,6);else x.rect(bx,padT,tw,24);x.fill();x.stroke();x.fillStyle='#e6e9ee';x.textAlign='left';x.fillText(txt,bx+8,padT+16)}
   }
 
-  const pdfIconSvg='<svg width="40" height="40" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="6" y="3" width="20" height="26" rx="2" fill="#1a232d" stroke="#ff6f6f" stroke-width="1.4"/><path d="M18 3 L26 11 L18 11 Z" fill="#ff6f6f" opacity=".55"/><text x="16" y="21" text-anchor="middle" font-size="7" font-weight="800" fill="#ff8f8f" font-family="Inter,sans-serif">PDF</text></svg>';
+  const pdfIconSvg='<svg width="40" height="40" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="6" y="3" width="20" height="26" rx="2" fill="#141b18" stroke="#ff6f6f" stroke-width="1.4"/><path d="M18 3 L26 11 L18 11 Z" fill="#ff6f6f" opacity=".55"/><text x="16" y="21" text-anchor="middle" font-size="7" font-weight="800" fill="#ff8f8f" font-family="Inter,sans-serif">PDF</text></svg>';
   function renderCertificates(){
     if(!$('certGrid'))return;
     const total=certificates.reduce((s,c)=>s+Number(c.amount||0),0);
@@ -282,7 +282,7 @@
     const tk=dayKey(new Date()),dayPL=trades.filter(t=>t.account_id===a.id&&dayKey(t.trade_date)===tk).reduce((x,t)=>x+Number(t.pl||0),0);
     const startEq=bal-dayPL,base=startEq>0?startEq:size,dlLim=base*Number(a.daily_loss_pct||0)/100,mdLim=size*Number(a.max_dd_pct||0)/100,dlUsed=Math.max(0,-dayPL),mdUsed=Math.max(0,size-bal),pct=size>0?prof/size*100:0;
     const obj=(t,used,lim,col,ex)=>`<div class="obj"><div class="row"><b>${t}</b><span class="muted">Sisa ${money(Math.max(0,lim-used))}</span></div><div class="muted">${money(used)} dari batas ${money(lim)}${ex||''}</div><div class="bar"><i style="width:${lim>0?Math.min(100,used/lim*100):0}%;background:${used>=lim&&lim>0?'#f0766b':col}"></i></div></div>`;
-    return `<article class="panel accountCard"><div class="accountTop"><div><h2>${esc(a.firm)} <span class="muted">#${esc(a.account_name)}</span></h2><small>${money(size)} · ${esc(st)}${a.mt5_account?' · '+esc(a.mt5_account):''}</small></div><span class="status ${accountCategory(a.status)}">${esc(st)}</span></div><div class="kv2"><div><small>Balance${manual?' (manual)':''}</small><b>${money(bal)}</b></div><div><small>Profit target (${Number(a.target_pct||0)}%)</small><b>${prog.toFixed(0)}%</b></div><div><small>P&amp;L</small><b class="${pn(prof)}">${money(prof)}</b></div><div><small>Profit %</small><b class="${pn(pct)}">${pct.toFixed(1)}%</b></div></div>${stepper}<div class="objs">${obj('Max daily loss',dlUsed,dlLim,'#58a6ff',` · equity awal hari ${money(base)}`)}${obj('Max loss',mdUsed,mdLim,'#58a6ff')}<div class="obj"><div class="row"><b>Profit target</b><span class="muted">Progress ${prog.toFixed(0)}%</span></div><div class="muted">${money(Math.max(0,prof))} dari ${money(tgt)}</div><div class="bar"><i style="width:${prog}%;background:#35d07f"></i></div></div></div><details class="more"><summary>Detail keuangan</summary><div class="metricGrid"><div><small>Size</small><b>${money(size)}</b></div><div><small>Fee</small><b class="negative">${money(-fee)}</b></div><div><small>Payout</small><b class="positive">${money(paid)}</b></div><div><small>Net Cash</small><b class="${pn(net)}">${money(net)}</b></div><div><small>Trade</small><b>${s.n} · ${s.wr.toFixed(0)}% WR</b></div><div><small>Max DD</small><b>${Number(a.max_dd_pct||0)}%</b></div></div></details><div class="tradeAct" style="justify-content:flex-start"><button class="secondary" data-jacc="${id}">Jurnal akun</button></div><div class="accountActions adminOnly">${user?`${acts}<button class="secondary" data-edit-account="${id}">Edit</button><button class="secondary" data-delete-account="${id}">Hapus</button>`:''}</div></article>`;
+    return `<article class="panel accountCard"><div class="accountTop"><div><h2>${esc(a.firm)} <span class="muted">#${esc(a.account_name)}</span></h2><small>${money(size)} · ${esc(st)}${a.mt5_account?' · '+esc(a.mt5_account):''}</small></div><span class="status ${accountCategory(a.status)}">${esc(st)}</span></div><div class="kv2"><div><small>Balance${manual?' (manual)':''}</small><b>${money(bal)}</b></div><div><small>Profit target (${Number(a.target_pct||0)}%)</small><b>${prog.toFixed(0)}%</b></div><div><small>P&amp;L</small><b class="${pn(prof)}">${money(prof)}</b></div><div><small>Profit %</small><b class="${pn(pct)}">${pct.toFixed(1)}%</b></div></div>${stepper}<div class="objs">${obj('Max daily loss',dlUsed,dlLim,'#cfd8d3',` · equity awal hari ${money(base)}`)}${obj('Max loss',mdUsed,mdLim,'#cfd8d3')}<div class="obj"><div class="row"><b>Profit target</b><span class="muted">Progress ${prog.toFixed(0)}%</span></div><div class="muted">${money(Math.max(0,prof))} dari ${money(tgt)}</div><div class="bar"><i style="width:${prog}%;background:#16D99A"></i></div></div></div><details class="more"><summary>Detail keuangan</summary><div class="metricGrid"><div><small>Size</small><b>${money(size)}</b></div><div><small>Fee</small><b class="negative">${money(-fee)}</b></div><div><small>Payout</small><b class="positive">${money(paid)}</b></div><div><small>Net Cash</small><b class="${pn(net)}">${money(net)}</b></div><div><small>Trade</small><b>${s.n} · ${s.wr.toFixed(0)}% WR</b></div><div><small>Max DD</small><b>${Number(a.max_dd_pct||0)}%</b></div></div></details><div class="tradeAct" style="justify-content:flex-start"><button class="secondary" data-jacc="${id}">Jurnal akun</button></div><div class="accountActions adminOnly">${user?`${acts}<button class="secondary" data-edit-account="${id}">Edit</button><button class="secondary" data-delete-account="${id}">Hapus</button>`:''}</div></article>`;
   }
   function renderAccounts(){
     renderPropfirmStats();
@@ -340,7 +340,7 @@
   }
   function gauge(title,pct,cTop,cVal,cCls,l1,l2,l3){
     const has=pct!=null,p=has?Math.max(0,Math.min(100,pct)):0;
-    return `<div class="panel gauge"><b class="gTitle">${title}</b><svg viewBox="0 0 160 96" role="img" aria-label="${title}"><path d="M20 84 A60 60 0 0 1 140 84" fill="none" stroke="${has?'#f0766b':'#1f2630'}" stroke-width="12" pathLength="100"/>${p>0?`<path class="gArc" d="M20 84 A60 60 0 0 1 140 84" fill="none" stroke="#35d07f" stroke-width="12" pathLength="100" style="--p:${p.toFixed(1)}"/>`:''}<text x="80" y="58" text-anchor="middle" class="gSub">${cTop}</text></svg><div class="gVal ${cCls||''}">${cVal}</div><div class="gFoot"><span>${l1}</span><span>${l2}</span><span>${l3}</span></div></div>`;
+    return `<div class="panel gauge"><b class="gTitle">${title}</b><svg viewBox="0 0 160 96" role="img" aria-label="${title}"><path d="M20 84 A60 60 0 0 1 140 84" fill="none" stroke="${has?'#f0766b':'#202522'}" stroke-width="12" pathLength="100"/>${p>0?`<path class="gArc" d="M20 84 A60 60 0 0 1 140 84" fill="none" stroke="#16D99A" stroke-width="12" pathLength="100" style="--p:${p.toFixed(1)}"/>`:''}<text x="80" y="58" text-anchor="middle" class="gSub">${cTop}</text></svg><div class="gVal ${cCls||''}">${cVal}</div><div class="gFoot"><span>${l1}</span><span>${l2}</span><span>${l3}</span></div></div>`;
   }
   function statCards(s,f){
     const c=(l,v,cl,ic)=>`<div class="card mini"><small>${ic?`<i class="ti ti-${ic}" aria-hidden="true"></i> `:''}${l}</small><strong class="${cl||''}">${v}</strong></div>`;
@@ -410,7 +410,7 @@
     document.querySelectorAll('.page').forEach(p=>p.classList.add('hidden'));
     document.querySelectorAll('#nav .navBtn').forEach(b=>b.classList.toggle('active',b.dataset.page===id));
     $(id)?.classList.remove('hidden');
-    ({global:renderGlobal,strategies:renderStrategies,journal:renderJournal,accounts:renderAccounts,propfirm:renderPropfirm,calendar:renderCalendar})[id]?.();
+    ({global:renderGlobal,strategies:renderStrategies,journal:renderJournal,accounts:renderAccounts,propfirm:renderPropfirm,calendar:renderCalendar,analytics:()=>window.INZAKI_ANALYTICS&&window.INZAKI_ANALYTICS.render(),content:()=>window.INZAKI_CONTENT&&window.INZAKI_CONTENT.render()})[id]?.();
     window.scrollTo({top:0,behavior:'smooth'});
   }
   const accRowsHTML=l=>l.map(a=>`<label class="accRow"><input type="checkbox" data-acc="${esc(a.id)}"><span>${esc(a.firm)} — ${esc(a.account_name)}</span><input type="number" step="any" data-risk placeholder="Risk $"><input type="number" step="any" data-pl placeholder="P/L $ (auto R×risk)"></label>`).join('')||'<p class="muted">Belum ada akun berjalan. Catat ke jurnal strategi saja, atau tambah akun dulu.</p>';
@@ -441,6 +441,7 @@
   async function editAcc(id){const t=trades.find(x=>x.id===id);if(!t||!user)return;const v=prompt('Ubah P/L $ entri ini:',t.pl);if(v===null)return;const n=Number(v);if(v.trim()===''||!Number.isFinite(n))return alert('Angka tidak valid');const {error}=await sb.from('trades').update({pl:n}).eq('id',id).eq('user_id',user.id);if(error)alert(error.message);else await loadAll(true)}
   async function deleteIdea(id){if(!user||!confirm('Hapus ide trade dari jurnal strategi? (entri akun terkait tetap ada)'))return;const {error}=await sb.from('strategy_trades').delete().eq('id',id).eq('user_id',user.id);if(error)alert(error.message);else await loadAll(true)}
 
+  window.INZAKI_DATA=()=>({ideas,trades,accounts,payouts,canon:canonicalStatus});
   function bindUI(){
     $('loginOpen')?.addEventListener('click',()=>{show('loginModal',true);$('email')?.focus()});$('logout')?.addEventListener('click',()=>sb.auth.signOut());
     $('loginForm')?.addEventListener('submit',async e=>{e.preventDefault();msg('loginMsg','Login...');const {error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)msg('loginMsg',error.message);else show('loginModal',false)});

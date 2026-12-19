@@ -2,16 +2,17 @@
 <html lang="id">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#080b10"><title>INZAKI TRADE — Trading Journal</title>
+<meta name="theme-color" content="#050807"><link rel="icon" type="image/png" href="logo.png"><title>INZAKI TRADE — Trading Journal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;400;600;800&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
-<link rel="stylesheet" href="style.css?v=INZAKI_V19_20261220">
+<link rel="stylesheet" href="style.css?v=INZAKI_V21_20261220">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js?v=INZAKI_V14_20261220"></script>
 </head>
 <body>
 <div id="loader" class="loader" aria-hidden="true"></div>
 <header class="header">
-  <div class="brand"><svg class="brandMark" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M4 24 L11 15 L16 19 L28 6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 6 H28 V14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="4" y="26" width="24" height="2.4" rx="1.2" fill="currentColor" opacity=".35"/></svg><div><div class="brandTitle"><span>INZAKI</span><b>TRADE</b></div><div class="brandSub">TRADING JOURNAL</div></div></div>
+  <div class="brand"><img class="brandMark" src="logo.png" alt="INZAKI TRADE"><div><div class="brandTitle"><span>INZAKI</span><b>TRADE</b></div><div class="brandSub">TRADING JOURNAL &amp; CONTENT PORTAL</div></div></div>
   <div class="headerActions">
     <button id="loginOpen" class="action" type="button"><i class="ti ti-lock" aria-hidden="true"></i><span>Admin</span></button>
     <button id="logout" class="action hidden" type="button">Logout</button>
@@ -19,7 +20,7 @@
 </header>
 <main class="wrap">
   <div id="statusBar" class="statusBar hidden"></div>
-  <nav id="nav" class="nav" aria-label="Navigation"><button class="navBtn active" data-page="global"><i class="ti ti-layout-dashboard" aria-hidden="true"></i><span>Dashboard</span></button><button class="navBtn" data-page="strategies"><i class="ti ti-bulb" aria-hidden="true"></i><span>Strategi</span></button><button class="navBtn" data-page="journal"><i class="ti ti-notebook" aria-hidden="true"></i><span>Jurnal Akun</span></button><button class="navBtn" data-page="accounts"><i class="ti ti-building-bank" aria-hidden="true"></i><span>Akun</span></button><button class="navBtn" data-page="propfirm"><i class="ti ti-chart-bar" aria-hidden="true"></i><span>Performa Propfirm</span></button><button class="navBtn" data-page="calendar"><i class="ti ti-calendar" aria-hidden="true"></i><span>Calendar</span></button></nav>
+  <nav id="nav" class="nav" aria-label="Navigation"><button class="navBtn active" data-page="global"><i class="ti ti-layout-dashboard" aria-hidden="true"></i><span>Dashboard</span></button><button class="navBtn" data-page="strategies"><i class="ti ti-bulb" aria-hidden="true"></i><span>Strategi</span></button><button class="navBtn" data-page="journal"><i class="ti ti-notebook" aria-hidden="true"></i><span>Jurnal Akun</span></button><button class="navBtn" data-page="accounts"><i class="ti ti-building-bank" aria-hidden="true"></i><span>Akun</span></button><button class="navBtn" data-page="propfirm"><i class="ti ti-chart-bar" aria-hidden="true"></i><span>Performa Propfirm</span></button><button class="navBtn" data-page="calendar"><i class="ti ti-calendar" aria-hidden="true"></i><span>Calendar</span></button><button class="navBtn" data-page="analytics"><i class="ti ti-chart-histogram" aria-hidden="true"></i><span>Analitik</span></button><button class="navBtn" data-page="content"><i class="ti ti-sparkles" aria-hidden="true"></i><span>Konten</span></button></nav>
 
   <section id="global" class="page"><div class="hero heroMain"><div class="heroTop"><div><h1>Halo, Inzaki</h1><p>Ringkasan performa propfirm dan EA. Strategi dalam R, akun dalam $.</p></div></div><div class="heroStats"><div><span class="lb">Akun dibeli</span><b id="gpTotal">0</b></div><div><span class="lb">Pass</span><b id="gpPass" class="positive">0</b></div><div><span class="lb">Fail</span><b id="gpFail" class="negative">0</b></div></div></div><button class="adminOnly primary block" id="quickTrade" type="button"><i class="ti ti-plus" aria-hidden="true"></i> Catat trade</button>
 <div class="statGroupLabel">Statistik Strategi (R)</div><div id="gStatsS"></div>
@@ -47,6 +48,26 @@
 <div class="cards four"><div class="card"><small>Total Sertifikat</small><strong id="certCount">0</strong></div><div class="card"><small>Payout Terverifikasi</small><strong id="certTotal">$0.00</strong></div><div class="card"><small>Prop Firm</small><strong id="certFirms">0</strong></div><div class="card"><small>Terbaru</small><strong id="certLatest">—</strong></div></div>
 <section class="panel"><div class="sectionHead"><h2>Galeri Sertifikat Payout</h2></div><div id="certGrid" class="certGrid"></div></section></section>
 <section id="calendar" class="page hidden"><div class="hero"><div><div class="eyebrow">TRADING DAYS</div><h1>Calendar</h1><p>Pilih akun ($) atau strategi (R). Total bulan ini: <b id="monthSum">0</b></p></div></div><div class="calendarTools"><select id="calSel"></select><button id="prevMonth" class="secondary" type="button">‹</button><b id="monthTitle">—</b><button id="nextMonth" class="secondary" type="button">›</button><button id="todayMonth" class="secondary" type="button">Hari ini</button></div><section class="panel"><div id="calendarGrid" class="calendar"></div></section></section>
+<section id="analytics" class="page hidden"><div class="hero"><div><div class="eyebrow">ANALITIK KUANTITATIF</div><h1>Edge &amp; Probabilitas</h1><p>Statistik edge dari riwayat R strategi dan simulasi Monte Carlo (bootstrap) peluang lulus challenge.</p></div></div>
+<section class="panel"><div class="formGrid"><label class="cgF full"><span class="lb">Strategi</span><select id="anS"></select></label>
+<label class="cgF"><span class="lb">Risiko per trade (% akun)</span><input id="anRisk" type="number" step="any" value="0.5"></label><label class="cgF"><span class="lb">Target (%)</span><input id="anTarget" type="number" step="any" value="6"></label>
+<label class="cgF"><span class="lb">Max drawdown statis (%)</span><input id="anDD" type="number" step="any" value="4"></label><label class="cgF"><span class="lb">Batas loss harian (%)</span><input id="anDaily" type="number" step="any" value="2"></label>
+<label class="cgF"><span class="lb">Batas waktu (hari trading)</span><input id="anDays" type="number" step="1" value="60"></label><div class="cgF" style="align-self:end"><button id="anRun" class="primary block" type="button" style="margin:0"><i class="ti ti-player-play" aria-hidden="true"></i> Jalankan simulasi</button></div></div></section>
+<div id="anWarn"></div><div class="statGroupLabel">Statistik Edge (R)</div><div id="anStats"></div>
+<section class="panel"><div class="sectionHead"><h2>Distribusi Hasil (R)</h2></div><canvas id="anHist" class="anCv"></canvas></section>
+<div class="statGroupLabel">Monte Carlo: Peluang Lulus Challenge</div><div id="anMC"></div>
+<section class="panel"><div class="sectionHead"><div><h2>Peluang Lulus vs Risiko per Trade</h2><small>2.500 simulasi per titik</small></div></div><canvas id="anSweep" class="anCv"></canvas><p id="anBest" class="anNote"></p></section>
+<section class="panel"><p class="anNote">Asumsi: hasil tiap trade diambil acak dengan pengembalian dari riwayat R Anda (independen), jumlah trade per hari mengikuti pola riwayat, dan aturan akun di atas. Simulasi tidak memodelkan korelasi antar-trade, perubahan kondisi pasar, slippage, atau aturan konsistensi. Ini estimasi, bukan jaminan.</p></section></section>
+<section id="content" class="page hidden"><div class="hero"><div><div class="eyebrow">GENERATOR KONTEN</div><h1>Buat Konten Instagram</h1><p>Gambar 1080×1440 dari data jurnal, strategi, akun, dan payout. Template: Entry Model, Hasil Trade, History, Rekap Mingguan, Performa Propfirm, Kutipan, Edukasi.</p></div></div>
+<section class="panel"><div class="formGrid">
+<label class="cgF"><span class="lb">Template</span><select id="cgT"><option value="entry">Entry Model</option><option value="hasil">Hasil Trade</option><option value="hist">History Trade</option><option value="mingguan">Rekap Mingguan</option><option value="propfirm">Performa Propfirm</option><option value="statistik">Statistik Strategi (kuantitatif)</option><option value="probabilitas">Probabilitas Lulus (Monte Carlo)</option><option value="kutipan">Kutipan Disiplin</option><option value="edukasi">Edukasi (3 langkah)</option></select></label>
+<label class="cgF"><span class="lb">Trade strategi (untuk Entry / Hasil / acuan tanggal)</span><select id="cgE"></select></label>
+<label class="cgF"><span class="lb">Sumber data (History / Mingguan)</span><select id="cgSrc"><option value="R">Strategi (R)</option><option value="$">Akun ($)</option></select></label>
+<label class="cgF"><span class="lb">Screenshot chart / hasil (opsional)</span><input id="cgFile" type="file" accept="image/*"></label>
+<label class="cgF full"><span class="lb">Judul (kata pertama putih, sisanya hijau)</span><input id="cgTitle"></label>
+<label class="cgF full"><span class="lb">Subjudul (Edukasi: pisahkan langkah dengan |)</span><input id="cgSub"></label>
+</div></section>
+<section class="panel cgPanel"><img id="cgOut" alt="Hasil konten"><div class="cgBtns"><button id="cgDl" class="primary" type="button"><i class="ti ti-download" aria-hidden="true"></i> Unduh PNG</button><button id="cgShare" class="secondary" type="button"><i class="ti ti-share" aria-hidden="true"></i> Bagikan</button></div></section></section>
 </main>
 
 <div id="loginModal" class="modal hidden"><div class="modalBox small"><div class="sectionHead"><h2>Admin Login</h2><button data-close="loginModal" class="iconBtn" type="button">×</button></div><form id="loginForm"><input id="email" type="email" placeholder="Email" required><input id="password" type="password" placeholder="Password" required><button class="primary" type="submit">Login</button><p id="loginMsg" class="msg"></p></form></div></div>
@@ -62,5 +83,7 @@
 <div id="certModal" class="modal hidden"><div class="modalBox"><div class="sectionHead"><h2>Upload Sertifikat Payout</h2><button data-close="certModal" class="iconBtn" type="button">×</button></div><form id="certForm" class="formGrid"><select id="cAccount"><option value="">Akun (opsional)</option></select><input id="cAmount" type="number" step="any" placeholder="Jumlah Payout $" required><input id="cDate" type="date" required><input id="cFirm" placeholder="Nama Prop Firm (opsional)"><input id="cFile" type="file" accept="image/*,.pdf" required class="full"><textarea id="cNote" placeholder="Catatan" class="full"></textarea><button class="primary full" type="submit">Simpan Sertifikat</button></form><p id="certMsg" class="msg"></p></div></div>
 <div id="lightbox" class="modal hidden lightbox"><img id="lbImg" alt="Sertifikat payout"><button data-close="lightbox" class="iconBtn lbClose" type="button" aria-label="Tutup">×</button></div>
 <div id="errorModal" class="modal hidden"><div class="modalBox small"><div class="sectionHead"><h2>Portal Status</h2><button data-close="errorModal" class="iconBtn" type="button">×</button></div><p id="errorText" class="msg"></p><button data-close="errorModal" class="secondary full" type="button">Tutup</button></div></div>
-<script src="app.js?v=INZAKI_V19_20261220"></script>
+<script src="app.js?v=INZAKI_V21_20261220"></script>
+<script src="analytics.js?v=INZAKI_V21_20261220"></script>
+<script src="content.js?v=INZAKI_V21_20261220"></script>
 </body></html>

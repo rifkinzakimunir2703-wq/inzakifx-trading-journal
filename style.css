@@ -1,7 +1,7 @@
-/* INZAKI TRADE - V19 (gaya dashboard flat, terinspirasi FundingPips) */
-:root{--bg:#0a0d12;--s1:#12171e;--s2:#0e1319;--line:#1f2630;--line2:#2a3340;--text:#e6e9ee;--muted:#8a94a3;--green:#35d07f;--red:#f0766b;--blue:#58a6ff;--btn:#1e4fa8;--r:14px}
+/* INZAKI TRADE - V20 (brand baru: hitam matte, putih, emerald #16D99A, grafit #202522) - V19 (gaya dashboard flat, terinspirasi FundingPips) */
+:root{--bg:#050807;--s1:#0b110f;--s2:#080d0b;--line:#202522;--line2:#2d3531;--text:#e6e9ee;--muted:#93a29a;--green:#16D99A;--red:#f0766b;--blue:#cfd8d3;--btn:#16D99A;--r:14px}
 *{box-sizing:border-box}html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.45;min-height:100vh;overflow-x:hidden}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Outfit,Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.45;min-height:100vh;overflow-x:hidden}
 button,input,select,textarea{font:inherit}button,a{touch-action:manipulation}.hidden{display:none!important}
 .ti{font-size:1.1em;vertical-align:-2px}
 .header{padding:14px max(14px,calc((100% - 1180px)/2));display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);background:var(--bg)}
@@ -9,7 +9,7 @@ button,input,select,textarea{font:inherit}button,a{touch-action:manipulation}.hi
 .brandTitle{font-size:22px;font-weight:700;letter-spacing:-.5px}.brandTitle b{color:var(--green);margin-left:4px}.brandSub{font-size:9px;letter-spacing:3px;color:var(--muted)}
 .headerActions{display:flex;gap:8px}
 .action{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 14px;border:1px solid var(--line2);border-radius:10px;background:var(--s1);color:var(--text);font-weight:600;cursor:pointer;text-decoration:none}
-.action:hover{border-color:#3a4656}
+.action:hover{border-color:#3f4a45}
 .wrap{width:min(1180px,calc(100% - 24px));margin:auto;padding-bottom:70px}
 .statusBar{margin:12px 0;padding:10px 14px;border:1px solid #5a4a1f;background:#1c170a;border-radius:10px;color:#e8c779;font-size:13px}
 .nav{display:flex;gap:6px;overflow-x:auto;padding:10px 0;position:sticky;top:0;z-index:20;background:var(--bg);scrollbar-width:none}.nav::-webkit-scrollbar{display:none}
@@ -23,8 +23,8 @@ button,input,select,textarea{font:inherit}button,a{touch-action:manipulation}.hi
 .heroMain{display:block}.heroStats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
 .heroStats .lb,.lb{display:block;color:var(--muted);font-size:11px;letter-spacing:1px;text-transform:uppercase}.heroStats b{font-size:22px;font-weight:700}
 .primary,.secondary,.iconBtn{border:1px solid var(--line2);border-radius:10px;min-height:40px;padding:0 15px;font-weight:700;cursor:pointer;color:var(--text)}
-.primary{background:var(--btn);border-color:var(--btn);color:#fff}.primary:hover{background:#2560c8}
-.secondary,.iconBtn{background:var(--s1)}.secondary:hover{border-color:#3a4656}
+.primary{background:var(--btn);border-color:var(--btn);color:#fff}.primary:hover{background:#12c08a}
+.secondary,.iconBtn{background:var(--s1)}.secondary:hover{border-color:#3f4a45}
 .primary:active,.secondary:active,.iconBtn:active{transform:scale(.98)}.iconBtn{width:40px;padding:0;font-size:22px}
 .block{width:100%;min-height:46px;margin-bottom:14px;font-size:15px;letter-spacing:.3px}
 .cards{display:grid;gap:10px;margin-bottom:12px}.cards.four{grid-template-columns:repeat(4,1fr)}.cards.six{grid-template-columns:repeat(6,1fr)}.cards.auto{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
@@ -40,17 +40,17 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue)}
 .tradeList{margin-top:10px}.trade{display:grid;grid-template-columns:1fr auto;gap:5px 14px;padding:13px 0;border-bottom:1px solid var(--line)}.trade:last-child{border-bottom:0}.trade small{color:var(--muted)}
 .tag,.badge{display:inline-flex;align-items:center;padding:3px 9px;border:1px solid var(--line2);border-radius:99px;font-size:11px;color:#aeb7c4}
 .status{font-size:12px;padding:4px 12px;border-radius:99px;border:1px solid;white-space:nowrap}
-.status.active,.status.aktif{background:#14253a;color:#7cb8ff;border-color:#27476b}
+.status.active,.status.aktif{background:#0f1a16;color:#e6ece8;border-color:#2a3a33}
 .status.fail,.status.failed,.status.closed{background:#2a1a1a;color:#f0998f;border-color:#5a2f2c}
-.status.pass,.status.funded,.status.payout{background:#10281c;color:#5fe39a;border-color:#245a3d}
+.status.pass,.status.funded,.status.payout{background:#0c2a22;color:#4eecb8;border-color:#1d5a47}
 .accountGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.accountCard{margin:0}
 .accountTop{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.accountTop h2{font-size:17px;margin:0}.accountTop small{color:var(--muted)}
 .kv2{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;margin:14px 0}.kv2 small{display:block;color:var(--muted);font-size:12px}.kv2 b{font-size:18px}
 .objs{display:grid;gap:8px;margin:12px 0}.obj{background:var(--s2);border:1px solid var(--line);border-radius:12px;padding:11px 12px;font-size:13px}
 .obj .row{display:flex;justify-content:space-between;gap:8px;margin-bottom:3px}.obj .muted{font-size:12px}.obj .bar{margin-top:8px}
-.bar,.progress{height:6px;background:#1a222c;border-radius:99px;overflow:hidden}.bar i,.progress i{display:block;height:100%;border-radius:99px}.progress i{background:var(--green)}
+.bar,.progress{height:6px;background:#141b18;border-radius:99px;overflow:hidden}.bar i,.progress i{display:block;height:100%;border-radius:99px}.progress i{background:var(--green)}
 .phases{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.phase{padding:3px 10px;border:1px solid var(--line2);border-radius:99px;font-size:11px;color:var(--muted)}
-.phase.done{color:var(--green);border-color:#245a3d}.phase.on{background:#10281c;color:var(--green);border-color:#245a3d;font-weight:700}
+.phase.done{color:var(--green);border-color:#1d5a47}.phase.on{background:#0c2a22;color:var(--green);border-color:#1d5a47;font-weight:700}
 .metricGrid,.metricRows{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.metricRows{grid-template-columns:1fr 1fr}
 .metricGrid div,.metricRows div{background:var(--s2);border:1px solid var(--line);border-radius:10px;padding:9px}
 .metricGrid small,.metricRows span{display:block;color:var(--muted);font-size:11px}.metricGrid b{font-size:14px}
@@ -67,11 +67,11 @@ details.more[open]>summary::before{transform:rotate(90deg)}
 .calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.calHead{text-align:center;color:var(--muted);font-size:12px;padding:5px}
 .calDay{min-height:74px;border:1px solid var(--line);background:var(--s2);border-radius:10px;padding:8px;font-size:13px;color:#7c8794}
 .calDay b{font-weight:500}.calDay small{display:block;margin-top:10px;font-size:12px}
-.calWin{border-color:#245a3d}.calWin small{color:var(--green)}.calLoss{border-color:#5a2f2c}.calLoss small{color:var(--red)}
-.calToday{background:#10202f;border-color:#27476b}.calToday b{color:#7cb8ff;font-weight:700}
+.calWin{border-color:#1d5a47}.calWin small{color:var(--green)}.calLoss{border-color:#5a2f2c}.calLoss small{color:var(--red)}
+.calToday{background:#0c1613;border-color:#2a3a33}.calToday b{color:#e6ece8;font-weight:700}
 canvas{width:100%;height:250px;display:block}
 .tableScroll{overflow:auto}table{width:100%;border-collapse:collapse;min-width:720px}th,td{padding:11px 9px;border-bottom:1px solid var(--line);text-align:left;font-size:12px;white-space:nowrap}th{color:var(--muted);font-weight:600}
-.clickRow{cursor:pointer}.clickRow:hover{background:#151b23}
+.clickRow{cursor:pointer}.clickRow:hover{background:#0d1411}
 .statGroupLabel{font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin:16px 0 8px}
 .stratTabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px;scrollbar-width:none}.stratTabs::-webkit-scrollbar{display:none}
 .tradeAct{display:flex;gap:6px;justify-content:flex-end;margin-top:6px}.trade>small,.trade>.tradeAct{grid-column:1/-1}.tradeAct button{min-height:34px;font-size:12px}
@@ -83,9 +83,9 @@ canvas{width:100%;height:250px;display:block}
 .chkLbl{display:flex;gap:8px;align-items:center;font-size:13px}.chkLbl input,input[type=checkbox]{width:20px;min-height:20px;padding:0}
 .accRow{display:grid;grid-template-columns:24px 1fr 100px 150px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .certGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
-.certCard{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}.certCard:hover{border-color:#3a4656}
+.certCard{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}.certCard:hover{border-color:#3f4a45}
 .certThumb{position:relative;aspect-ratio:4/3;background:var(--s2);display:flex;align-items:center;justify-content:center;overflow:hidden}.certThumb img{width:100%;height:100%;object-fit:cover}
-.certBadge{position:absolute;top:8px;left:8px;background:#10281c;border:1px solid #245a3d;color:#5fe39a;font-size:10px;font-weight:700;padding:3px 8px;border-radius:99px}
+.certBadge{position:absolute;top:8px;left:8px;background:#0c2a22;border:1px solid #1d5a47;color:#4eecb8;font-size:10px;font-weight:700;padding:3px 8px;border-radius:99px}
 .certBody{padding:12px 14px 14px}.certBody small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
 .certTop{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:5px}
 .certActions{display:flex;gap:7px;margin-top:10px}.certActions a,.certActions button{flex:1;text-align:center;font-size:12px;text-decoration:none;min-height:36px;display:inline-flex;align-items:center;justify-content:center}
@@ -118,9 +118,9 @@ canvas{width:100%;height:250px;display:block}
 .gArc{stroke-dasharray:var(--p) 100;animation:arc 1s cubic-bezier(.22,1,.36,1) both .1s}
 .brandMark{animation:pulse 3.2s ease-in-out infinite}
 .card,.panel,.certCard,.accountCard,.calDay,.obj{transition:transform .18s ease,border-color .18s ease,background .18s ease}
-.card:hover,.certCard:hover,.accountCard:hover{transform:translateY(-3px);border-color:#3a4656}
+.card:hover,.certCard:hover,.accountCard:hover{transform:translateY(-3px);border-color:#3f4a45}
 .calDay{animation:popIn .3s ease both;animation-delay:calc(var(--i,0)*12ms)}
-.calDay:hover{transform:scale(1.04);border-color:#3a4656}
+.calDay:hover{transform:scale(1.04);border-color:#3f4a45}
 .calToday{animation:popIn .3s ease both,todayGlow 2.6s ease-in-out infinite}
 @keyframes todayGlow{0%,100%{box-shadow:0 0 0 0 rgba(88,166,255,.35)}50%{box-shadow:0 0 0 5px rgba(88,166,255,0)}}
 .navBtn,.action,.primary,.secondary,.iconBtn,.status,.phase{transition:background .16s ease,color .16s ease,border-color .16s ease,transform .12s ease}
@@ -144,3 +144,15 @@ canvas{touch-action:pan-y;cursor:crosshair}
 .lbClose{position:absolute;top:14px;right:14px}
 .loader{position:fixed;top:0;left:0;right:0;height:3px;z-index:300;background:linear-gradient(90deg,transparent,var(--blue),transparent);background-size:40% 100%;background-repeat:no-repeat;animation:loadbar 1.1s linear infinite}
 @keyframes loadbar{from{background-position:-40% 0}to{background-position:140% 0}}
+
+/* ===== V20 BRAND + KONTEN ===== */
+.brandMark{width:auto;height:38px;color:inherit;mix-blend-mode:lighten}
+.brandTitle span{font-weight:800;letter-spacing:.12em;font-size:19px}.brandTitle b{font-weight:200;color:var(--text);letter-spacing:.12em;margin-left:6px}
+.brandSub{letter-spacing:2.4px}
+.primary{color:#04110c}.primary:hover{background:#12c08a;color:#04110c}
+.hero{background:radial-gradient(ellipse at 100% 0%,rgba(22,217,154,.10),rgba(5,8,7,0) 60%),var(--s1)}
+.eyebrow{color:var(--green)}
+.cgF{display:block}.cgF .lb{margin-bottom:5px}.cgF input,.cgF select{width:100%}
+.cgPanel{text-align:center}.cgPanel img{width:min(440px,100%);aspect-ratio:3/4;object-fit:contain;background:#000;border:1px solid var(--line2);border-radius:14px;display:block;margin:0 auto 14px}
+.cgBtns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.anCv{width:100%;height:240px;display:block}.anNote{color:var(--muted);font-size:13px;line-height:1.55;margin:10px 0 0}.anNote.warn{color:#e8c779;border:1px solid #5a4a1f;background:#1c170a;border-radius:10px;padding:10px 14px}
