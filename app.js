@@ -88,7 +88,7 @@
   }
   async function loadCertificates(){
     const {data,error}=await sb.from('payout_certificates').select('*').eq('user_id',ownerId).order('cert_date',{ascending:false});
-    if(error){console.warn('certificates',error);certificates=[];return} certificates=data||[];
+    if(error){console.warn('certificates',error);certificates=[];if(user)setStatus('Gagal memuat sertifikat: '+error.message);return} certificates=data||[];
   }
   async function loadTrades(){
     const {data,error}=await sb.from('trades').select('*').eq('user_id',ownerId).order('trade_date',{ascending:true});
@@ -173,25 +173,47 @@
       </article>`;
     }).join('');
   }
+  function certErrText(err){
+    const m=String(err?.message||err||'');
+    if(/bucket not found/i.test(m))return 'Bucket Storage "certificates" belum dibuat di Supabase. Jalankan SQL setup sertifikat di Supabase SQL Editor.';
+    if(/row-level security|violates row|not authorized|permission denied|unauthorized/i.test(m))return 'Ditolak Supabase (policy/RLS). Pastikan sudah login admin dan SQL policy sertifikat sudah dijalankan. Detail: '+m;
+    if(/payload too large|exceeded the maximum|too large/i.test(m))return 'Ukuran file terlalu besar. Gunakan file maksimal 10 MB.';
+    if(/payout_certificates|schema cache|column|relation/i.test(m))return 'Tabel payout_certificates belum lengkap di Supabase. Jalankan SQL setup sertifikat. Detail: '+m;
+    if(/failed to fetch|networkerror|load failed/i.test(m))return 'Koneksi ke Supabase gagal. Periksa internet lalu coba lagi.';
+    return m||'Gagal upload sertifikat.';
+  }
   async function saveCertificate(e){
     e.preventDefault();
-    if(!user)return msg('certMsg','Login admin diperlukan.');
+    const btn=$('certForm')?.querySelector('button[type=submit]');
     const file=$('cFile').files[0];
     if(!file)return msg('certMsg','Pilih file sertifikat (gambar atau PDF).');
+    const okType=/^image\//i.test(file.type)||/pdf/i.test(file.type)||/\.(png|jpe?g|webp|gif|heic|pdf)$/i.test(file.name);
+    if(!okType)return msg('certMsg','Format file harus gambar (JPG/PNG/WEBP) atau PDF.');
+    if(file.size>10*1024*1024)return msg('certMsg','Ukuran file maksimal 10 MB.');
+    if(btn)btn.disabled=true;
     msg('certMsg','Mengupload sertifikat...');
+    let path=null;
     try{
+      const {data:sess}=await sb.auth.getSession();
+      const uid=sess?.session?.user?.id||user?.id;
+      if(!uid)throw new Error('Sesi login habis. Login admin ulang, lalu coba lagi.');
       const ext=(file.name.split('.').pop()||'file').toLowerCase().replace(/[^a-z0-9]/g,'')||'file';
-      const path=`${user.id}/${Date.now()}_${Math.random().toString(36).slice(2,8)}.${ext}`;
-      const up=await sb.storage.from(CERT_BUCKET).upload(path,file,{contentType:file.type||'application/octet-stream',upsert:false});
+      path=`${uid}/${Date.now()}_${Math.random().toString(36).slice(2,8)}.${ext}`;
+      const ct=file.type||(ext==='pdf'?'application/pdf':'application/octet-stream');
+      const up=await sb.storage.from(CERT_BUCKET).upload(path,file,{contentType:ct,upsert:false});
       if(up.error)throw up.error;
-      const pub=sb.storage.from(CERT_BUCKET).getPublicUrl(path);
-      const fileUrl=pub?.data?.publicUrl;
+      const fileUrl=sb.storage.from(CERT_BUCKET).getPublicUrl(path)?.data?.publicUrl;
       if(!fileUrl)throw new Error('Gagal mendapatkan URL publik sertifikat.');
-      const row={user_id:user.id,account_id:$('cAccount').value||null,amount:num('cAmount'),cert_date:$('cDate').value,firm:$('cFirm').value.trim(),file_url:fileUrl,file_path:path,file_type:file.type||'',note:$('cNote').value.trim()};
+      const acc=accounts.find(x=>x.id===$('cAccount').value);
+      const row={user_id:uid,account_id:$('cAccount').value||null,amount:num('cAmount'),cert_date:$('cDate').value||dayKey(new Date()),firm:$('cFirm').value.trim()||acc?.firm||'',file_url:fileUrl,file_path:path,file_type:ct,note:$('cNote').value.trim()};
       const {error}=await sb.from('payout_certificates').insert(row);
-      if(error)throw error;
-      $('certForm').reset();show('certModal',false);await loadAll(true);
-    }catch(err){msg('certMsg',err.message||'Gagal upload sertifikat.')}
+      if(error){await sb.storage.from(CERT_BUCKET).remove([path]).catch(()=>{});throw error}
+      $('certForm').reset();show('certModal',false);msg('certMsg','');await loadAll(true);
+    }catch(err){
+      console.error('saveCertificate',err);
+      msg('certMsg',certErrText(err));
+      $('certMsg')?.scrollIntoView({block:'nearest'});
+    }finally{if(btn)btn.disabled=false}
   }
   async function deleteCertificate(id){
     if(!user)return; if(!confirm('Hapus sertifikat ini?'))return;
@@ -365,7 +387,7 @@
     $('tradeForm')?.addEventListener('submit',saveTrade);
     $('addAccount')?.addEventListener('click',()=>{editingAccount=null;$('accountForm').reset();$('aStart').value=dayKey(new Date());show('accountModal',true)});$('accountForm')?.addEventListener('submit',saveAccount);
     $('addPayout')?.addEventListener('click',()=>{fillAccountSelects();$('payoutForm').reset();show('payoutModal',true)});$('payoutForm')?.addEventListener('submit',savePayout);
-    document.querySelectorAll('.addCertBtn').forEach(b=>b.addEventListener('click',()=>{fillAccountSelects();$('certForm')?.reset();msg('certMsg','');show('certModal',true)}));$('certForm')?.addEventListener('submit',saveCertificate);
+    document.querySelectorAll('.addCertBtn').forEach(b=>b.addEventListener('click',()=>{fillAccountSelects();$('certForm')?.reset();$('cDate').value=dayKey(new Date());msg('certMsg','');show('certModal',true)}));$('certForm')?.addEventListener('submit',saveCertificate);
     const mv=(k,n,fn)=>{cals[k]=new Date(cals[k].getFullYear(),cals[k].getMonth()+n,1);fn()};
     [['prevMonth','cal',-1,renderCalendar],['nextMonth','cal',1,renderCalendar],['scPrev','strat',-1,renderStratCal],['scNext','strat',1,renderStratCal]].forEach(([id,k,n,fn])=>$(id)?.addEventListener('click',()=>mv(k,n,fn)));
     $('todayMonth')?.addEventListener('click',()=>{cals.cal=new Date();renderCalendar()});$('scToday')?.addEventListener('click',()=>{cals.strat=new Date();renderStratCal()});$('calSel')?.addEventListener('change',renderCalendar);
@@ -375,7 +397,7 @@
       if(x=g('[data-edit-account]'))editAccount(x.dataset.editAccount);if(x=g('[data-delete-account]'))removeAccount(x.dataset.deleteAccount);if(x=g('[data-delete-cert]'))deleteCertificate(x.dataset.deleteCert);
       if(x=g('[data-adv]'))advanceAccount(x.dataset.adv);if(x=g('[data-fail]'))failAccount(x.dataset.fail);if(x=g('[data-react]'))reactivateAccount(x.dataset.react);if(x=g('[data-bal]'))setBalance(x.dataset.bal);
       if(x=g('[data-pay-acc]')){fillAccountSelects();$('payoutForm').reset();$('pAccount').value=x.dataset.payAcc;show('payoutModal',true)}
-      if(x=g('[data-cert-acc]')){fillAccountSelects();$('certForm').reset();msg('certMsg','');$('cAccount').value=x.dataset.certAcc;show('certModal',true)}
+      if(x=g('[data-cert-acc]')){fillAccountSelects();$('certForm').reset();$('cDate').value=dayKey(new Date());msg('certMsg','');$('cAccount').value=x.dataset.certAcc;show('certModal',true)}
       if(x=g('[data-acc-view]')){accView=x.dataset.accView;renderAccounts()}
       if(x=g('[data-jacc]')){pendJacc=x.dataset.jacc;openPage('journal')}
       if(x=g('[data-strat-tab]')){curStrat=x.dataset.stratTab;renderStrategies()}
