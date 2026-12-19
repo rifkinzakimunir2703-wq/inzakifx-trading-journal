@@ -3,7 +3,8 @@
   const $ = id => document.getElementById(id);
   const money = n => `${Number(n||0)<0?'-':''}$${Math.abs(Number(n)||0).toFixed(2)}`;
   const esc = v => String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-  const pfT=s=>s.gl?pfT(s):(s.gp>0?'∞':'0.00');
+  // Profit Factor: gross profit / gross loss. Avoid recursive self-calls.
+  const pfT=s=>s.gl>0?(s.gp/s.gl).toFixed(2):(s.gp>0?'∞':'0.00');
   let user=null;
   const disp=k=>(user||String(k).length<=4)?k:'••••'+String(k).slice(-4);
   // Support BOTH styles of config.js: classic `const` globals and `window.*` globals.
