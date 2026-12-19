@@ -58,11 +58,13 @@
 <div class="statGroupLabel">Monte Carlo: Peluang Lulus Challenge</div><div id="anMC"></div>
 <section class="panel"><div class="sectionHead"><div><h2>Peluang Lulus vs Risiko per Trade</h2><small>2.500 simulasi per titik</small></div></div><canvas id="anSweep" class="anCv"></canvas><p id="anBest" class="anNote"></p></section>
 <section class="panel"><p class="anNote">Asumsi: hasil tiap trade diambil acak dengan pengembalian dari riwayat R Anda (independen), jumlah trade per hari mengikuti pola riwayat, dan aturan akun di atas. Simulasi tidak memodelkan korelasi antar-trade, perubahan kondisi pasar, slippage, atau aturan konsistensi. Ini estimasi, bukan jaminan.</p></section></section>
-<section id="content" class="page hidden"><div class="hero"><div><div class="eyebrow">GENERATOR KONTEN</div><h1>Buat Konten Instagram</h1><p>Gambar 1080×1440 dari data jurnal, strategi, akun, dan payout. Template: Entry Model, Hasil Trade, History, Rekap Mingguan, Performa Propfirm, Kutipan, Edukasi.</p></div></div>
+<section id="content" class="page hidden"><div class="hero"><div><div class="eyebrow">GENERATOR KONTEN</div><h1>Buat Konten Instagram</h1><p>Gambar 1080×1440 dari data jurnal, strategi, akun, dan payout. Template: Entry Model, Hasil Trade, History (filter pair &amp; akun), Progres Akun, Rekap Mingguan, Performa Propfirm, Kutipan, Edukasi.</p></div></div>
 <section class="panel"><div class="formGrid">
-<label class="cgF"><span class="lb">Template</span><select id="cgT"><option value="entry">Entry Model</option><option value="hasil">Hasil Trade</option><option value="hist">History Trade</option><option value="mingguan">Rekap Mingguan</option><option value="propfirm">Performa Propfirm</option><option value="statistik">Statistik Strategi (kuantitatif)</option><option value="probabilitas">Probabilitas Lulus (Monte Carlo)</option><option value="kutipan">Kutipan Disiplin</option><option value="edukasi">Edukasi (3 langkah)</option></select></label>
+<label class="cgF"><span class="lb">Template</span><select id="cgT"><option value="entry">Entry Model</option><option value="hasil">Hasil Trade</option><option value="hist">History Trade</option><option value="progres">Progres Akun</option><option value="mingguan">Rekap Mingguan</option><option value="propfirm">Performa Propfirm</option><option value="statistik">Statistik Strategi (kuantitatif)</option><option value="probabilitas">Probabilitas Lulus (Monte Carlo)</option><option value="kutipan">Kutipan Disiplin</option><option value="edukasi">Edukasi (3 langkah)</option></select></label>
 <label class="cgF"><span class="lb">Trade strategi (untuk Entry / Hasil / acuan tanggal)</span><select id="cgE"></select></label>
 <label class="cgF"><span class="lb">Sumber data (History / Mingguan)</span><select id="cgSrc"><option value="R">Strategi (R)</option><option value="$">Akun ($)</option></select></label>
+<label class="cgF"><span class="lb">Pair (History / Mingguan)</span><select id="cgPair"><option value="">Semua pair</option></select></label>
+<label class="cgF"><span class="lb">Akun (History $ / Mingguan $ / Progres)</span><select id="cgAcc"><option value="">Semua akun</option></select></label>
 <label class="cgF"><span class="lb">Screenshot chart / hasil (opsional)</span><input id="cgFile" type="file" accept="image/*"></label>
 <label class="cgF full"><span class="lb">Judul (kata pertama putih, sisanya hijau)</span><input id="cgTitle"></label>
 <label class="cgF full"><span class="lb">Subjudul (Edukasi: pisahkan langkah dengan |)</span><input id="cgSub"></label>
@@ -85,5 +87,5 @@
 <div id="errorModal" class="modal hidden"><div class="modalBox small"><div class="sectionHead"><h2>Portal Status</h2><button data-close="errorModal" class="iconBtn" type="button">×</button></div><p id="errorText" class="msg"></p><button data-close="errorModal" class="secondary full" type="button">Tutup</button></div></div>
 <script src="app.js?v=INZAKI_V21_20261220"></script>
 <script src="analytics.js?v=INZAKI_V21_20261220"></script>
-<script src="content.js?v=INZAKI_V21_20261220"></script>
+<script src="content.js?v=INZAKI_V22_20261220"></script>
 </body></html>
