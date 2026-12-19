@@ -156,3 +156,8 @@ canvas{touch-action:pan-y;cursor:crosshair}
 .cgPanel{text-align:center}.cgPanel img{width:min(440px,100%);aspect-ratio:3/4;object-fit:contain;background:#000;border:1px solid var(--line2);border-radius:14px;display:block;margin:0 auto 14px}
 .cgBtns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 .anCv{width:100%;height:240px;display:block}.anNote{color:var(--muted);font-size:13px;line-height:1.55;margin:10px 0 0}.anNote.warn{color:#e8c779;border:1px solid #5a4a1f;background:#1c170a;border-radius:10px;padding:10px 14px}
+
+/* ===== V22 KONTEN ===== */
+.chkRow{display:flex;flex-wrap:wrap;gap:8px 18px}.cgF.hidden{display:none!important}
+#cgCap{min-height:120px;resize:vertical;line-height:1.5}
+#cgOut{transition:aspect-ratio .2s}
