@@ -1,4 +1,4 @@
-/* INZAKI TRADE - V18 (gaya dashboard flat, terinspirasi FundingPips) */
+/* INZAKI TRADE - V19 (gaya dashboard flat, terinspirasi FundingPips) */
 :root{--bg:#0a0d12;--s1:#12171e;--s2:#0e1319;--line:#1f2630;--line2:#2a3340;--text:#e6e9ee;--muted:#8a94a3;--green:#35d07f;--red:#f0766b;--blue:#58a6ff;--btn:#1e4fa8;--r:14px}
 *{box-sizing:border-box}html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.45;min-height:100vh;overflow-x:hidden}
@@ -58,7 +58,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue)}
 details.more{margin:10px 0}details.more>summary{cursor:pointer;color:var(--muted);font-size:13px;padding:6px 0;list-style:none}
 details.more>summary::-webkit-details-marker{display:none}details.more>summary::before{content:"\203A";display:inline-block;margin-right:6px;transition:transform .15s}
 details.more[open]>summary::before{transform:rotate(90deg)}
-.gaugeGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.gaugeGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:12px}
 .gauge{text-align:center;margin:0;padding:14px 10px 12px}.gTitle{display:block;text-align:left;padding-left:6px;font-size:15px}
 .gauge svg{width:100%;max-width:230px;display:block;margin:6px auto 0}.gSub{fill:var(--muted);font-size:11px}
 .gVal{font-size:22px;font-weight:700;margin-top:-34px;position:relative;margin-bottom:22px;letter-spacing:-.5px}
@@ -91,7 +91,7 @@ canvas{width:100%;height:250px;display:block}
 .certActions{display:flex;gap:7px;margin-top:10px}.certActions a,.certActions button{flex:1;text-align:center;font-size:12px;text-decoration:none;min-height:36px;display:inline-flex;align-items:center;justify-content:center}
 .emptyState{padding:28px 18px;border:1px dashed var(--line2);border-radius:12px;color:var(--muted);text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px}
 .miniSelect{min-height:32px!important;padding:4px 8px!important;font-size:11px!important;width:auto!important}
-@media(max-width:850px){.cards.four{grid-template-columns:1fr 1fr}.cards.six{grid-template-columns:repeat(3,1fr)}.filters{grid-template-columns:1fr 1fr}.accountGrid,.two{grid-template-columns:1fr}.metricGrid{grid-template-columns:1fr 1fr}}
+@media(max-width:850px){.gaugeGrid{grid-template-columns:1fr}.cards.four{grid-template-columns:1fr 1fr}.cards.six{grid-template-columns:repeat(3,1fr)}.filters{grid-template-columns:1fr 1fr}.accountGrid,.two{grid-template-columns:1fr}.metricGrid{grid-template-columns:1fr 1fr}}
 @media(max-width:560px){
 .wrap{width:min(100% - 16px,1180px)}.header{padding:12px}.brandTitle{font-size:19px}.brandSub{font-size:8px;letter-spacing:2px}.action{min-height:34px;padding:0 10px;font-size:12px}
 .hero{display:block;padding:14px}.heroMain{padding:16px}.heroBtns{margin-top:10px}.hero .primary{width:100%}
@@ -101,7 +101,7 @@ canvas{width:100%;height:250px;display:block}
 .accRow{grid-template-columns:24px 1fr 1fr}.accRow span{grid-column:2/4}.accRow input[data-risk]{grid-column:2}}
 @media(max-width:360px){.cards.four,.certGrid{grid-template-columns:1fr}.navBtn span{display:none}}
 
-/* ===== V18: animasi ===== */
+/* ===== V19: animasi ===== */
 @keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes popIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
 @keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
@@ -135,3 +135,12 @@ canvas{width:100%;height:250px;display:block}
 details.more[open]>*:not(summary){animation:fadeUp .25s ease both}
 .heroStats b{display:inline-block;animation:fadeUp .5s ease both .15s}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ===== V19 ===== */
+canvas{touch-action:pan-y;cursor:crosshair}
+.accFilters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}.accFilters select{font-size:13px;padding:8px 10px;min-height:40px}
+.certThumb img{cursor:zoom-in}
+.lightbox{background:rgba(0,0,0,.9)}.lightbox img{max-width:100%;max-height:86vh;border-radius:10px;object-fit:contain;animation:popIn .25s ease both}
+.lbClose{position:absolute;top:14px;right:14px}
+.loader{position:fixed;top:0;left:0;right:0;height:3px;z-index:300;background:linear-gradient(90deg,transparent,var(--blue),transparent);background-size:40% 100%;background-repeat:no-repeat;animation:loadbar 1.1s linear infinite}
+@keyframes loadbar{from{background-position:-40% 0}to{background-position:140% 0}}
