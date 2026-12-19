@@ -28,7 +28,7 @@
     if(cfg()){ window.__INZAKI_SUPABASE__={url:getUrl(),key:key()}; return window.supabase.createClient(getUrl(),key()); }
     return null;
   }
-  let sb=null, ownerId=null, trades=[], accounts=[], payouts=[], certificates=[], editingAccount=null;
+  let sb=null, ownerId=null, ideas=[], trades=[], accounts=[], payouts=[], certificates=[], editingAccount=null;
   const CERT_BUCKET='certificates';
   function show(id,on=true){ const el=$(id); if(el) el.classList.toggle('hidden',!on); }
   function msg(id,text){ if($(id)) $(id).textContent=text||''; }
@@ -79,9 +79,9 @@
   }
 
   async function loadAll(isAdmin){
-    trades=[];accounts=[];payouts=[];certificates=[];
+    ideas=[];trades=[];accounts=[];payouts=[];certificates=[];
     if(!ownerId){renderAll();return;}
-    await Promise.all([loadTrades(),loadAccounts(),loadPayouts(),loadCertificates()]);
+    await Promise.all([loadTrades(),loadAccounts(),loadPayouts(),loadCertificates(),loadIdeas()]);
     renderAll();
     if(isAdmin) await loadPropSilently();
   }
@@ -115,7 +115,7 @@
     if(v.includes('closed')||v.includes('tutup'))return'closed';
     return'active';
   }
-  function canonicalStatus(status){const c=accountCategory(status);return c==='pass'?'Pass':c==='fail'?'Fail':c==='closed'?'Closed':'Aktif';}
+  function canonicalStatus(status){const v=String(status||'').toLowerCase();if(v.includes('fail')||v.includes('gagal'))return'Fail';if(v.includes('closed')||v.includes('tutup'))return'Closed';if(v.includes('funded')||v.includes('payout')||v.includes('pass')||v.includes('lulus')||v.includes('live'))return'Funded';if(/(fase|phase|step|stage|challenge)\s*2/.test(v))return'Fase 2';return'Fase 1';}
   function findLinkedAccount(mt5){const k=String(mt5??'').trim();if(!k)return null;return accounts.find(x=>String(x.mt5_account||'').trim()===k)||null;}
   function propfirmStats(){
     let total=accounts.length,active=0,pass=0,fail=0,closed=0;
@@ -136,7 +136,7 @@
   }
   function registerEaAsAccount(mt5){
     editingAccount=null;$('accountForm').reset();
-    $('aMt5').value=mt5||'';$('aStatus').value='Aktif';
+    $('aMt5').value=mt5||'';$('aStatus').value='Fase 1';
     msg('accountMsg','');show('accountModal',true);
   }
   function stats(rows){
@@ -200,122 +200,185 @@
     if(c?.file_path)await sb.storage.from(CERT_BUCKET).remove([c.file_path]).catch(()=>{});
     await loadAll(true);
   }
+  const PHASES=['Fase 1','Fase 2','Funded'];
+  let accView='live';
+  const tradesPL=id=>trades.filter(t=>t.account_id===id).reduce((s,t)=>s+Number(t.pl||0),0);
+  const hasBal=()=>accounts.some(a=>'current_balance' in a);
+  const balOf=a=>(a.current_balance!=null&&a.current_balance!=='')?Number(a.current_balance):Number(a.account_size||0)+tradesPL(a.id);
+  const isArch=a=>['Fail','Closed'].includes(canonicalStatus(a.status));
+  const paidAcc=id=>payouts.filter(p=>p.account_id===id&&String(p.status).toLowerCase()==='paid').reduce((x,p)=>x+Number(p.amount||0),0);
+  function accCard(a){
+    const st=canonicalStatus(a.status),size=Number(a.account_size||0),bal=balOf(a),prof=bal-size,fee=Number(a.purchase_fee||0),paid=paidAcc(a.id),net=paid-fee,tgt=size*Number(a.target_pct||0)/100,prog=tgt>0?Math.max(0,Math.min(100,prof/tgt*100)):0,s=stats(trades.filter(t=>t.account_id===a.id)),i=PHASES.indexOf(st),id=esc(a.id),manual=a.current_balance!=null&&a.current_balance!=='';
+    const stepper=`<div class="phases">${i>=0?PHASES.map((p,j)=>`<span class="phase ${j===i?'on':j<i?'done':''}">${p}</span>`).join(''):`<span class="phase on">${st}</span>`}</div>`;
+    const acts=i>=0?`${st==='Funded'?`<button class="primary" data-pay-acc="${id}">💰 Payout</button><button class="secondary" data-cert-acc="${id}">🏆 Sertifikat</button>`:`<button class="primary" data-adv="${id}">✔ Lulus → ${PHASES[i+1]}</button>`}<button class="secondary" data-fail="${id}">✖ Fail</button><button class="secondary" data-bal="${id}">⚙ Balance</button>`:`<button class="primary" data-react="${id}">↩ Aktifkan lagi</button>`;
+    return `<article class="panel accountCard"><div class="accountTop"><div><h2>${esc(a.firm)}</h2><small>${esc(a.account_name)}</small></div><span class="status ${accountCategory(a.status)}">${esc(st)}</span></div>${stepper}<div class="metricGrid"><div><small>Size</small><b>${money(size)}</b></div><div><small>Balance${manual?' (manual)':''}</small><b>${money(bal)}</b></div><div><small>Profit</small><b class="${pn(prof)}">${money(prof)}</b></div><div><small>Fee</small><b class="negative">${money(-fee)}</b></div><div><small>Payout</small><b class="positive">${money(paid)}</b></div><div><small>Net Cash</small><b class="${pn(net)}">${money(net)}</b></div><div><small>Trade</small><b>${s.n} · ${s.wr.toFixed(0)}% WR</b></div><div><small>Target</small><b>${Number(a.target_pct||0)}%</b></div><div><small>Max DD</small><b>${Number(a.max_dd_pct||0)}%</b></div></div><div class="progress"><i style="width:${prog}%"></i></div><div class="tradeAct" style="justify-content:flex-start"><button class="secondary" data-jacc="${id}">📒 Jurnal akun</button></div><div class="accountActions adminOnly">${user?`${acts}<button class="secondary" data-edit-account="${id}">Edit</button><button class="secondary" data-delete-account="${id}">Hapus</button>`:''}</div></article>`;
+  }
   function renderAccounts(){
     renderPropfirmStats();
-    $('accountsList').innerHTML=accounts.map(a=>{
-      const linkedEa=String(a.mt5_account||'').trim();
-      const rows0=trades.filter(t=>t.account_id===a.id),st0=stats(rows0),pl=st0.net,tradeCount=st0.n,wr=st0.wr;
-      const target=Number(a.account_size||0)*Number(a.target_pct||0)/100,progress=target?Math.max(0,Math.min(100,pl/target*100)):0;
-      const cat=accountCategory(a.status),sel=canonicalStatus(a.status);const paidA=payouts.filter(p=>p.account_id===a.id&&String(p.status).toLowerCase()==='paid').reduce((x,p)=>x+Number(p.amount||0),0),netA=paidA-Number(a.purchase_fee||0);
-      return `<article class="panel accountCard"><div class="accountTop"><div><h2>${esc(a.firm)}</h2><small>${esc(a.account_name)}</small></div><span class="status ${cat}">${esc(a.status||'—')}</span></div><div class="metricGrid"><div><small>Size</small><b>${money(a.account_size)}</b></div><div><small>Fee</small><b class="negative">${money(-Number(a.purchase_fee||0))}</b></div><div><small>Trading P/L${linkedEa?' (Live)':''}</small><b class="${pl>=0?'positive':'negative'}">${money(pl)}</b></div><div><small>Trade${linkedEa?' Live':''}</small><b>${tradeCount} · ${wr.toFixed(1)}% WR</b></div><div><small>Target</small><b>${Number(a.target_pct||0)}%</b></div><div><small>Max DD</small><b>${Number(a.max_dd_pct||0)}%</b></div><div><small>Payout Diterima</small><b class="positive">${money(paidA)}</b></div><div><small>Net Cash (Payout−Fee)</small><b class="${netA>=0?'positive':'negative'}">${money(netA)}</b></div><div><small>Consistency</small><b>${Number(a.consistency_pct||0)}%</b></div></div><div class="progress"><i style="width:${progress}%"></i></div><div class="accountActions adminOnly">${user?`<select class="miniSelect" data-status-select="${a.id}"><option value="Aktif" ${sel==='Aktif'?'selected':''}>Aktif</option><option value="Pass" ${sel==='Pass'?'selected':''}>Pass</option><option value="Fail" ${sel==='Fail'?'selected':''}>Fail</option><option value="Closed" ${sel==='Closed'?'selected':''}>Closed</option></select>`:''}<button class="secondary" data-edit-account="${a.id}">Edit</button><button class="secondary" data-delete-account="${a.id}">Hapus</button></div></article>`
-    }).join('')||'<div class="panel"><b>Belum ada akun Prop Firm.</b><p class="muted">Login admin untuk menambahkan akun.</p></div>';
+    const arch=accounts.filter(isArch),live=accounts.filter(a=>!isArch(a));
+    setText('accTabLive',`Berjalan (${live.length})`);setText('accTabArch',`Arsip Fail/Closed (${arch.length})`);
+    $('accTabLive').classList.toggle('active',accView==='live');$('accTabArch').classList.toggle('active',accView==='arch');
+    $('accountsList').innerHTML=(accView==='live'?live:arch).map(accCard).join('')||`<div class="panel"><b>${accView==='live'?'Belum ada akun berjalan.':'Arsip kosong.'}</b><p class="muted">${accView==='live'?'Login admin untuk menambahkan akun.':'Akun Fail/Closed tersimpan di sini.'}</p></div>`;
     updateAdminUI();
   }
+  async function advanceAccount(id){const a=accounts.find(x=>x.id===id);if(!a)return;const i=PHASES.indexOf(canonicalStatus(a.status));if(i<0||i>=PHASES.length-1)return;if(!confirm(`Tandai ${a.account_name} LULUS ke ${PHASES[i+1]}?`))return;await setAccountStatus(id,PHASES[i+1])}
+  async function failAccount(id){const a=accounts.find(x=>x.id===id);if(!a)return;if(!confirm(`Tandai ${a.account_name} FAIL? Akun dipindah ke Arsip (data & biaya tetap tercatat).`))return;await setAccountStatus(id,'Fail')}
+  async function reactivateAccount(id){if(!confirm('Aktifkan lagi akun ini sebagai Fase 1? (Bisa diubah lewat Edit)'))return;await setAccountStatus(id,'Fase 1')}
+  async function setBalance(id){
+    const a=accounts.find(x=>x.id===id);if(!a||!user)return;
+    if(!hasBal())return alert('Kolom current_balance belum ada. Jalankan di Supabase SQL Editor:\nalter table prop_accounts add column if not exists current_balance numeric;');
+    const v=prompt('Balance saat ini ($).\nKosongkan = otomatis (size + P/L trade akun ini):',a.current_balance??'');if(v===null)return;
+    const val=v.trim()===''?null:Number(v);if(val!==null&&!Number.isFinite(val))return alert('Angka tidak valid');
+    const {error}=await sb.from('prop_accounts').update({current_balance:val}).eq('id',id).eq('user_id',user.id);if(error){alert(error.message);return}
+    await loadAccounts();renderAll();
+  }
   function renderPayouts(){$('payoutList').innerHTML=payouts.map(p=>{const a=accounts.find(x=>x.id===p.account_id);return `<div class="trade"><div><b>${money(p.amount)}</b><span class="tag">${esc(p.status)}</span></div><small>${esc(a?.firm||'')} — ${esc(a?.account_name||'')} · ${esc(p.payout_date||'')}</small><small>${esc(p.note||'')}</small></div>`}).join('')||'<p class="muted">Belum ada payout.</p>'}
-  async function saveAccount(e){e.preventDefault();if(!user)return msg('accountMsg','Login admin diperlukan.');msg('accountMsg','Menyimpan...');const row={firm:$('aFirm').value.trim(),account_name:$('aName').value.trim(),mt5_account:$('aMt5').value.trim()||null,account_size:num('aSize'),purchase_fee:num('aFee'),status:$('aStatus').value,target_pct:num('aTarget'),max_dd_pct:num('aDD'),daily_loss_pct:num('aDaily'),consistency_pct:num('aCons'),start_date:$('aStart').value||null,notes:$('aNotes').value.trim()};let q=editingAccount?sb.from('prop_accounts').update(row).eq('id',editingAccount).eq('user_id',user.id):sb.from('prop_accounts').insert({...row,user_id:user.id});const {error}=await q;if(error){msg('accountMsg',error.message);return}editingAccount=null;$('accountForm').reset();show('accountModal',false);await loadAll(true)}
+  async function saveAccount(e){e.preventDefault();if(!user)return msg('accountMsg','Login admin diperlukan.');msg('accountMsg','Menyimpan...');const row={firm:$('aFirm').value.trim(),account_name:$('aName').value.trim(),mt5_account:$('aMt5').value.trim()||null,account_size:num('aSize'),purchase_fee:num('aFee'),status:$('aStatus').value,target_pct:num('aTarget'),max_dd_pct:num('aDD'),daily_loss_pct:num('aDaily'),consistency_pct:num('aCons'),start_date:$('aStart').value||null,notes:$('aNotes').value.trim()};if(hasBal())row.current_balance=$('aBal').value===''?null:num('aBal');let q=editingAccount?sb.from('prop_accounts').update(row).eq('id',editingAccount).eq('user_id',user.id):sb.from('prop_accounts').insert({...row,user_id:user.id});const {error}=await q;if(error){msg('accountMsg',error.message);return}editingAccount=null;$('accountForm').reset();show('accountModal',false);await loadAll(true)}
   async function savePayout(e){e.preventDefault();if(!user)return msg('payoutMsg','Login admin diperlukan.');msg('payoutMsg','Menyimpan...');const row={user_id:user.id,account_id:$('pAccount').value,amount:num('pAmount'),payout_date:$('pDate').value,status:$('pStatus').value,note:$('pNote').value.trim()};const {error}=await sb.from('payouts').insert(row);if(error){msg('payoutMsg',error.message);return}$('payoutForm').reset();show('payoutModal',false);await loadAll(true)}
   const num=id=>{const n=parseFloat($(id)?.value);return Number.isFinite(n)?n:0};
 
   async function deleteTrade(id){if(!user)return; if(!confirm('Hapus trade ini?'))return;const {error}=await sb.from('trades').delete().eq('id',id).eq('user_id',user.id);if(error)alert(error.message);else await loadAll(true)}
-  async function editAccount(id){const a=accounts.find(x=>x.id===id);if(!a)return;editingAccount=id;$('aFirm').value=a.firm||'';$('aName').value=a.account_name||'';$('aMt5').value=a.mt5_account||'';$('aSize').value=a.account_size??'';$('aFee').value=a.purchase_fee??0;$('aStatus').value=canonicalStatus(a.status);$('aTarget').value=a.target_pct??6;$('aDD').value=a.max_dd_pct??4;$('aDaily').value=a.daily_loss_pct??2;$('aCons').value=a.consistency_pct??20;$('aStart').value=a.start_date||'';$('aNotes').value=a.notes||'';show('accountModal',true)}
+  async function editAccount(id){const a=accounts.find(x=>x.id===id);if(!a)return;editingAccount=id;$('aFirm').value=a.firm||'';$('aName').value=a.account_name||'';$('aMt5').value=a.mt5_account||'';$('aSize').value=a.account_size??'';$('aFee').value=a.purchase_fee??0;$('aStatus').value=canonicalStatus(a.status);$('aBal').value=a.current_balance??'';$('aTarget').value=a.target_pct??6;$('aDD').value=a.max_dd_pct??4;$('aDaily').value=a.daily_loss_pct??2;$('aCons').value=a.consistency_pct??20;$('aStart').value=a.start_date||'';$('aNotes').value=a.notes||'';show('accountModal',true)}
   async function removeAccount(id){if(!confirm('Hapus akun ini? Data trade tidak ikut dihapus.'))return;const {error}=await sb.from('prop_accounts').delete().eq('id',id).eq('user_id',user.id);if(error)alert(error.message);else await loadAll(true)}
 
   function exportCSV(){const headers=['trade_date','symbol','side','entry','exit','risk','pl','strategy','timeframe','session','notes'];const rows=trades.map(t=>headers.map(h=>`"${String(t[h]??'').replaceAll('"','""')}"`).join(','));const blob=new Blob([[headers.join(','),...rows].join('\n')],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='inzakitrade-journal.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500)}
 
 
   const STRATS=[{k:'BFVG XAUUSD',sym:'XAUUSD'},{k:'BFVG NASDAQ',sym:'NAS100'},{k:'Break Asian EURUSD',sym:'EURUSD'}];
-  let curStrat=STRATS[0].k, editingTrade=null;
+  let curStrat=STRATS[0].k,tMode='new',tEditId=null,pendJacc;
   const dayKey=t=>{const d=new Date(t);return isNaN(d)?null:`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
   const pn=x=>x>0?'positive':x<0?'negative':'';
-  function fullStats(rows){
-    const r=rows.slice().sort((a,b)=>new Date(a.trade_date)-new Date(b.trade_date)),s=stats(r),v=r.map(t=>Number(t.pl)||0);
+  const fmtR=x=>`${x>0?'+':''}${(Number(x)||0).toFixed(2)}R`;
+  const rOf=t=>Number(t.r_result)||0,plOf=t=>Number(t.pl)||0;
+  async function loadIdeas(){
+    const {data,error}=await sb.from('strategy_trades').select('*').eq('user_id',ownerId).order('trade_date',{ascending:true});
+    if(error){ideas=[];console.warn(error);setStatus('Jurnal strategi belum siap: jalankan supabase_setup.sql di Supabase. ('+error.message+')');return}
+    ideas=data||[];
+  }
+  function fullStats(rows,get){
+    const r=rows.slice().sort((a,b)=>new Date(a.trade_date)-new Date(b.trade_date)),v=r.map(get),ser=v.map(x=>({pl:x})),s=stats(ser);
     let cw=0,cl=0,mw=0,ml=0;v.forEach(x=>{if(x>0){cw++;cl=0}else if(x<0){cl++;cw=0}else{cw=0;cl=0}mw=Math.max(mw,cw);ml=Math.max(ml,cl)});
-    const rs=r.filter(t=>Number(t.risk)>0).map(t=>Number(t.pl)/Number(t.risk)),sum=rs.reduce((a,b)=>a+b,0);
-    const days=new Map();r.forEach(t=>{const k=dayKey(t.trade_date);if(k)days.set(k,(days.get(k)||0)+(Number(t.pl)||0))});const dv=[...days.values()];
-    return {...s,rows:r,best:v.length?Math.max(...v):0,worst:v.length?Math.min(...v):0,mw,ml,totR:sum,avgR:rs.length?sum/rs.length:0,bestDay:dv.length?Math.max(...dv):0,worstDay:dv.length?Math.min(...dv):0,days:dv.length,be:v.filter(x=>x===0).length};
+    const days=new Map();r.forEach((t,i)=>{const k=dayKey(t.trade_date);if(k)days.set(k,(days.get(k)||0)+v[i])});const dv=[...days.values()];
+    return {...s,rows:r,ser,best:v.length?Math.max(...v):0,worst:v.length?Math.min(...v):0,mw,ml,bestDay:dv.length?Math.max(...dv):0,worstDay:dv.length?Math.min(...dv):0,days:dv.length,be:v.filter(x=>x===0).length};
   }
-  function statCards(s){
+  function statCards(s,f){
     const c=(l,v,cl)=>`<div class="card mini"><small>${l}</small><strong class="${cl||''}">${v}</strong></div>`;
-    return `<div class="cards six">${c('Total Trade',s.n)}${c('Win Rate',s.wr.toFixed(1)+'%')}${c('Net P/L',money(s.net),pn(s.net))}${c('Profit Factor',pfT(s))}${c('Expectancy',money(s.exp),pn(s.exp))}${c('Max Drawdown',money(-s.dd),s.dd?'negative':'')}</div><div class="cards six">${c('Win / Loss / BE',`${s.w} / ${s.l} / ${s.be}`)}${c('Avg Win',money(s.avgW),'positive')}${c('Avg Loss',money(-s.avgL),'negative')}${c('Best Trade',money(s.best),'positive')}${c('Worst Trade',money(s.worst),'negative')}${c('Total R',s.totR.toFixed(2)+'R',pn(s.totR))}</div><div class="cards six">${c('Avg R',s.avgR.toFixed(2)+'R')}${c('Win Streak',s.mw)}${c('Loss Streak',s.ml)}${c('Hari Trading',s.days)}${c('Best Day',money(s.bestDay),'positive')}${c('Worst Day',money(s.worstDay),'negative')}</div>`;
+    return `<div class="cards six">${c('Total Trade',s.n)}${c('Win Rate',s.wr.toFixed(1)+'%')}${c('Net',f(s.net),pn(s.net))}${c('Profit Factor',pfT(s))}${c('Expectancy',f(s.exp),pn(s.exp))}${c('Max Drawdown',f(-s.dd),s.dd?'negative':'')}</div><div class="cards six">${c('Win / Loss / BE',`${s.w} / ${s.l} / ${s.be}`)}${c('Avg Win',f(s.avgW),'positive')}${c('Avg Loss',f(-s.avgL),'negative')}${c('Best',f(s.best),'positive')}${c('Worst',f(s.worst),'negative')}${c('Hari Trading',s.days)}</div><div class="cards four">${c('Win Streak',s.mw)}${c('Loss Streak',s.ml)}${c('Best Day',f(s.bestDay),'positive')}${c('Worst Day',f(s.worstDay),'negative')}</div>`;
   }
-  const tradeRows=l=>l.map(t=>{const R=Number(t.risk)>0?` · ${(Number(t.pl)/Number(t.risk)).toFixed(2)}R`:'';return `<div class="trade"><div><b>${esc(t.symbol)}</b> <span class="tag">${esc(t.side)}</span> <span class="tag">${esc(t.strategy||'—')}</span><small>${new Date(t.trade_date).toLocaleDateString('id-ID')}</small></div><div><b class="${Number(t.pl)>=0?'positive':'negative'}">${money(t.pl)}</b></div><small>${esc(t.timeframe||'')} · ${esc(t.session||'')}${R}</small>${t.notes?`<small class="muted">📝 ${esc(t.notes)}</small>`:''}${user?`<div class="tradeAct"><button class="secondary" data-edit-trade="${esc(t.id)}">Edit</button><button class="secondary" data-delete-trade="${esc(t.id)}">Hapus</button></div>`:''}</div>`}).join('')||'<p class="muted">Belum ada trade.</p>';
-  function groupBox(id,rows,fn){const m={};rows.forEach(t=>{const k=fn(t),v=Number(t.pl)||0;(m[k]=m[k]||{n:0,w:0,pl:0});m[k].n++;m[k].pl+=v;if(v>0)m[k].w++});$(id).innerHTML=Object.entries(m).sort((a,b)=>b[1].pl-a[1].pl).map(([k,v])=>`<div class="trade"><div><b>${esc(k)}</b></div><small>${v.n} trade · ${(v.w/v.n*100).toFixed(0)}% WR · <b class="${pn(v.pl)}">${money(v.pl)}</b></small></div>`).join('')||'<p class="muted">Belum ada data.</p>'}
-  function fillAccountSelects(){const o=accounts.map(a=>`<option value="${esc(a.id)}">${esc(a.firm)} — ${esc(a.account_name)}</option>`).join('');['tAccount','pAccount','cAccount'].forEach(id=>{const s=$(id);if(!s)return;const old=s.value;s.innerHTML='<option value="">Pilih akun</option>'+o;if([...s.options].some(x=>x.value===old))s.value=old})}
+  const actBtns=(ed,del)=>user?`<div class="tradeAct"><button class="secondary" data-${ed}>Edit</button><button class="secondary" data-${del}>Hapus</button></div>`:'';
+  const ideaRows=l=>l.map(t=>{const n=trades.filter(x=>x.idea_id===t.id).length;return `<div class="trade"><div><span class="tag">${esc(t.side||'—')}</span> <span class="tag">${esc(t.strategy)}</span><small>${new Date(t.trade_date).toLocaleDateString('id-ID')} · ${esc(t.session||'')} ${esc(t.timeframe||'')}${n?` · ${n} akun`:''}</small></div><div><b class="${pn(rOf(t))}">${fmtR(rOf(t))}</b></div>${t.notes?`<small class="muted">📝 ${esc(t.notes)}</small>`:''}${actBtns('edit-idea="'+esc(t.id)+'"','delete-idea="'+esc(t.id)+'"')}</div>`}).join('')||'<p class="muted">Belum ada ide trade.</p>';
+  const tradeRows=l=>l.map(t=>{const a=accounts.find(x=>x.id===t.account_id);return `<div class="trade"><div><b>${esc(a?a.firm+' — '+a.account_name:'Tanpa akun')}</b> <span class="tag">${esc(t.side||'—')}</span> <span class="tag">${esc(t.strategy||'—')}</span><small>${new Date(t.trade_date).toLocaleDateString('id-ID')} · ${esc(t.session||'')}${Number(t.risk)>0?` · risk ${money(t.risk)} (${(plOf(t)/Number(t.risk)).toFixed(2)}R)`:''}</small></div><div><b class="${pn(plOf(t))}">${money(t.pl)}</b></div>${t.notes?`<small class="muted">📝 ${esc(t.notes)}</small>`:''}${actBtns('edit-acc="'+esc(t.id)+'"','delete-trade="'+esc(t.id)+'"')}</div>`}).join('')||'<p class="muted">Belum ada entri.</p>';
+  function groupBox(id,rows,fn,get,f){const m={};rows.forEach(t=>{const k=fn(t),v=get(t);(m[k]=m[k]||{n:0,w:0,s:0});m[k].n++;m[k].s+=v;if(v>0)m[k].w++});$(id).innerHTML=Object.entries(m).sort((a,b)=>b[1].s-a[1].s).map(([k,v])=>`<div class="trade"><div><b>${esc(k)}</b></div><small>${v.n} trade · ${(v.w/v.n*100).toFixed(0)}% WR · <b class="${pn(v.s)}">${f(v.s)}</b></small></div>`).join('')||'<p class="muted">Belum ada data.</p>'}
+  function fillAccountSelects(){const o=accounts.map(a=>`<option value="${esc(a.id)}">${esc(a.firm)} — ${esc(a.account_name)}</option>`).join('');['pAccount','cAccount'].forEach(id=>{const s=$(id);if(!s)return;const old=s.value;s.innerHTML='<option value="">Pilih akun</option>'+o;if([...s.options].some(x=>x.value===old))s.value=old})}
 
   function renderGlobal(){
-    const f=fullStats(trades);
-    $('gStats').innerHTML=statCards(f);drawChart($('equity'),f.rows);setText('equityLabel',money(f.net));valueClass('equityLabel',f.net);
-    const names=STRATS.map(s=>s.k);
-    $('stratTable').innerHTML=[...names,'Lainnya'].map(k=>{const r=trades.filter(t=>k==='Lainnya'?!names.includes(t.strategy):t.strategy===k);if(k==='Lainnya'&&!r.length)return'';const s=fullStats(r);return `<tr class="${k==='Lainnya'?'':'clickRow'}" ${k==='Lainnya'?'':`data-strat="${esc(k)}"`}><td><b>${esc(k)}</b></td><td>${s.n}</td><td>${s.wr.toFixed(1)}%</td><td class="${pn(s.net)}">${money(s.net)}</td><td>${pfT(s)}</td><td>${money(s.exp)}</td><td class="negative">${money(-s.dd)}</td><td>${s.totR.toFixed(1)}R</td></tr>`}).join('');
-    const fees=accounts.reduce((a,x)=>a+Number(x.purchase_fee||0),0),paidOf=id=>payouts.filter(p=>p.account_id===id&&String(p.status).toLowerCase()==='paid').reduce((x,p)=>x+Number(p.amount||0),0),pay=payouts.filter(x=>String(x.status).toLowerCase()==='paid').reduce((a,x)=>a+Number(x.amount||0),0),pend=payouts.filter(x=>String(x.status).toLowerCase()==='pending').reduce((a,x)=>a+Number(x.amount||0),0),sz=accounts.reduce((a,x)=>a+Number(x.account_size||0),0),ps=propfirmStats();
-    setText('gFees',money(-fees));setText('gPayout',money(pay));setText('gNet',money(pay-fees));setText('gAccounts',accounts.length);valueClass('gNet',pay-fees);
-    setText('gSize',money(sz));setText('gPassRate',(ps.pass+ps.fail?ps.pass/(ps.pass+ps.fail)*100:0).toFixed(1)+'%');setText('gROI',(fees?(pay-fees)/fees*100:0).toFixed(1)+'%');valueClass('gROI',pay-fees);setText('gPending',money(pend));renderPropfirmStats();
-    $('accountOverview').innerHTML=accounts.map(a=>{const fee=Number(a.purchase_fee||0),net=paidOf(a.id)-fee;return `<div class="overviewRow"><div><b>${esc(a.firm||'')}</b><small class="muted">${esc(a.account_name||'')} · ${money(a.account_size)}</small></div><div><b class="${pn(net)}">${money(net)}</b><span class="status ${accountCategory(a.status)}">${esc(a.status||'—')}</span><small class="muted">Fee ${money(-fee)} · Payout ${money(paidOf(a.id))}</small></div></div>`}).join('')||'<p class="muted">Belum ada akun.</p>';
+    const fs=fullStats(ideas,rOf),fa=fullStats(trades,plOf),names=STRATS.map(s=>s.k);
+    $('gStatsS').innerHTML=statCards(fs,fmtR);drawChart($('equity'),fs.ser);setText('equityLabel',fmtR(fs.net));valueClass('equityLabel',fs.net);
+    $('stratTable').innerHTML=[...names,'Lainnya'].map(k=>{const r=ideas.filter(t=>k==='Lainnya'?!names.includes(t.strategy):t.strategy===k);if(k==='Lainnya'&&!r.length)return'';const s=fullStats(r,rOf);return `<tr class="${k==='Lainnya'?'':'clickRow'}" ${k==='Lainnya'?'':`data-strat="${esc(k)}"`}><td><b>${esc(k)}</b></td><td>${s.n}</td><td>${s.wr.toFixed(1)}%</td><td class="${pn(s.net)}">${fmtR(s.net)}</td><td>${pfT(s)}</td><td>${fmtR(s.exp)}</td><td class="negative">${fmtR(-s.dd)}</td></tr>`}).join('');
+    $('gStatsA').innerHTML=statCards(fa,money);drawChart($('equityAcc'),fa.ser);setText('equityAccLabel',money(fa.net));valueClass('equityAccLabel',fa.net);
   }
   function renderStrategies(){
     $('stratTabs').innerHTML=STRATS.map(s=>`<button class="navBtn ${s.k===curStrat?'active':''}" data-strat-tab="${esc(s.k)}">${esc(s.k)}</button>`).join('');
-    const f=fullStats(trades.filter(t=>t.strategy===curStrat));
-    setText('stratTitle',curStrat);$('stratStats').innerHTML=statCards(f);drawChart($('stratChart'),f.rows);setText('stratEq',money(f.net));valueClass('stratEq',f.net);
-    groupBox('bySession',f.rows,t=>t.session||'Tanpa session');groupBox('byDay',f.rows,t=>['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'][new Date(t.trade_date).getDay()]);groupBox('bySide',f.rows,t=>t.side||'—');
-    $('stratTrades').innerHTML=tradeRows(f.rows.slice().reverse().slice(0,30));
+    const f=fullStats(ideas.filter(t=>t.strategy===curStrat),rOf);
+    setText('stratTitle',curStrat);$('stratStats').innerHTML=statCards(f,fmtR);drawChart($('stratChart'),f.ser);setText('stratEq',fmtR(f.net));valueClass('stratEq',f.net);
+    groupBox('bySession',f.rows,t=>t.session||'Tanpa session',rOf,fmtR);groupBox('byDay',f.rows,t=>['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'][new Date(t.trade_date).getDay()],rOf,fmtR);groupBox('bySide',f.rows,t=>t.side||'—',rOf,fmtR);
+    $('stratTrades').innerHTML=ideaRows(f.rows.slice().reverse().slice(0,30));renderStratCal();
   }
   function renderJournal(){
-    const q=($('search')?.value||'').toLowerCase(),sf=$('jStrat')?.value||'';
-    const rows=trades.slice().reverse().filter(t=>(!sf||t.strategy===sf)&&`${t.symbol||''} ${t.strategy||''} ${t.session||''} ${t.notes||''}`.toLowerCase().includes(q));
-    setText('jCount',`${rows.length} trade`);$('journalList').innerHTML=tradeRows(rows);
+    const s=$('jAcc');if(s){const old=pendJacc!==undefined?pendJacc:s.value;s.innerHTML='<option value="">Semua akun</option>'+accounts.map(a=>`<option value="${esc(a.id)}">${esc(a.firm)} — ${esc(a.account_name)}</option>`).join('');s.value=[...s.options].some(o=>o.value===old)?old:'';pendJacc=undefined}
+    const q=($('search')?.value||'').toLowerCase(),af=s?.value||'';
+    const rows=trades.filter(t=>(!af||t.account_id===af)&&`${t.symbol||''} ${t.strategy||''} ${t.session||''} ${t.notes||''}`.toLowerCase().includes(q)),f=fullStats(rows,plOf);
+    $('jStats').innerHTML=statCards(f,money);setText('jCount',`${rows.length} entri`);$('journalList').innerHTML=tradeRows(f.rows.slice().reverse().slice(0,200));
   }
-  function renderCalendar(){
-    const cur=window.__cal||(window.__cal=new Date()),y=cur.getFullYear(),m=cur.getMonth(),first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate(),pl={};
-    trades.forEach(t=>{const k=dayKey(t.trade_date);if(k)pl[k]=(pl[k]||0)+Number(t.pl||0)});
-    setText('monthTitle',new Date(y,m,1).toLocaleDateString('id-ID',{month:'long',year:'numeric'}));
+  function renderPropfirm(){
+    const fees=accounts.reduce((a,x)=>a+Number(x.purchase_fee||0),0),paidAll=payouts.filter(x=>String(x.status).toLowerCase()==='paid'),pay=paidAll.reduce((a,x)=>a+Number(x.amount||0),0),pend=payouts.filter(x=>String(x.status).toLowerCase()==='pending').reduce((a,x)=>a+Number(x.amount||0),0),ps=propfirmStats(),net=pay-fees;
+    setText('pfBought',accounts.length);setText('pfFees',money(-fees));setText('pfPaid',money(pay));setText('pfPending',money(pend));setText('pfNet',money(net));valueClass('pfNet',net);setText('pfROI',(fees?net/fees*100:0).toFixed(1)+'%');valueClass('pfROI',net);setText('pfFunded',ps.pass);setText('pfFail',ps.fail);
+    setText('pfLive',ps.active);setText('pfPassRate',(ps.pass+ps.fail?ps.pass/(ps.pass+ps.fail)*100:0).toFixed(1)+'%');setText('pfAvgPay',money(paidAll.length?pay/paidAll.length:0));setText('pfWithPay',accounts.filter(a=>paidAcc(a.id)>0).length);
+    const fm={};accounts.forEach(a=>{const k=(a.firm||'—').trim()||'—',o=fm[k]=fm[k]||{n:0,fee:0,pay:0,pass:0,fail:0},c=accountCategory(a.status);o.n++;o.fee+=Number(a.purchase_fee||0);o.pay+=paidAcc(a.id);if(c==='pass')o.pass++;if(c==='fail')o.fail++});
+    $('pfFirms').innerHTML=Object.entries(fm).sort((a,b)=>(b[1].pay-b[1].fee)-(a[1].pay-a[1].fee)).map(([k,o])=>{const n=o.pay-o.fee;return `<tr><td><b>${esc(k)}</b></td><td>${o.n}</td><td>${money(-o.fee)}</td><td>${money(o.pay)}</td><td class="${pn(n)}">${money(n)}</td><td>${(o.fee?n/o.fee*100:0).toFixed(0)}%</td><td>${o.pass} / ${o.fail}</td></tr>`}).join('')||'<tr><td colspan="7" class="muted center">Belum ada akun.</td></tr>';
+    const mon={},add=(d,k,v)=>{const key=dayKey(d)?.slice(0,7);if(!key)return;(mon[key]=mon[key]||{fee:0,pay:0})[k]+=v};
+    accounts.forEach(a=>add(a.start_date||a.created_at,'fee',Number(a.purchase_fee||0)));paidAll.forEach(p=>add(p.payout_date,'pay',Number(p.amount||0)));
+    $('pfMonthly').innerHTML=Object.entries(mon).sort((a,b)=>b[0].localeCompare(a[0])).slice(0,12).map(([k,o])=>`<tr><td>${k}</td><td>${money(-o.fee)}</td><td>${money(o.pay)}</td><td class="${pn(o.pay-o.fee)}">${money(o.pay-o.fee)}</td></tr>`).join('')||'<tr><td colspan="4" class="muted center">Belum ada data.</td></tr>';
+    renderPayouts();renderCertificates();
+  }
+  const cals={cal:new Date(),strat:new Date()};
+  function buildCal(gridId,titleId,sumId,cur,rows,get,f){
+    const y=cur.getFullYear(),m=cur.getMonth(),first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate(),pl={};
+    rows.forEach(t=>{const k=dayKey(t.trade_date);if(k)pl[k]=(pl[k]||0)+get(t)});
+    setText(titleId,new Date(y,m,1).toLocaleDateString('id-ID',{month:'long',year:'numeric'}));
     let h=['Min','Sen','Sel','Rab','Kam','Jum','Sab'].map(x=>`<div class="calHead">${x}</div>`).join(''),tot=0;
     for(let i=0;i<first;i++)h+='<div></div>';
-    for(let d=1;d<=days;d++){const k=`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`,v=pl[k]||0;tot+=v;h+=`<div class="calDay ${v>0?'calWin':v<0?'calLoss':''} ${k===dayKey(new Date())?'calToday':''}"><b>${d}</b><small>${v?money(v):'—'}</small></div>`}
-    $('calendarGrid').innerHTML=h;setText('monthSum',money(tot));valueClass('monthSum',tot);
+    for(let d=1;d<=days;d++){const k=`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`,v=pl[k]||0;tot+=v;h+=`<div class="calDay ${v>0?'calWin':v<0?'calLoss':''} ${k===dayKey(new Date())?'calToday':''}"><b>${d}</b><small>${v?f(v):'—'}</small></div>`}
+    $(gridId).innerHTML=h;setText(sumId,f(tot));valueClass(sumId,tot);
   }
-  function renderAll(){renderGlobal();renderStrategies();renderJournal();renderAccounts();renderPayouts();renderCertificates();renderCalendar();fillAccountSelects();}
+  function renderCalendar(){
+    const s=$('calSel');const old=s.value;s.innerHTML='<option value="a:">Semua akun ($)</option><optgroup label="Per akun ($)">'+accounts.map(a=>`<option value="a:${esc(a.id)}">${esc(a.firm)} — ${esc(a.account_name)}</option>`).join('')+'</optgroup><optgroup label="Per strategi (R)">'+STRATS.map(x=>`<option value="s:${esc(x.k)}">${esc(x.k)}</option>`).join('')+'</optgroup>';if([...s.options].some(o=>o.value===old))s.value=old;
+    const v=s.value||'a:',id=v.slice(2);
+    if(v.startsWith('s:'))buildCal('calendarGrid','monthTitle','monthSum',cals.cal,ideas.filter(t=>t.strategy===id),rOf,fmtR);
+    else buildCal('calendarGrid','monthTitle','monthSum',cals.cal,id?trades.filter(t=>t.account_id===id):trades,plOf,money);
+  }
+  function renderStratCal(){buildCal('stratCal','scTitle','scSum',cals.strat,ideas.filter(t=>t.strategy===curStrat),rOf,fmtR)}
+  function renderAll(){renderGlobal();renderStrategies();renderJournal();renderAccounts();renderPropfirm();renderCalendar();fillAccountSelects();}
   function openPage(id){
     document.querySelectorAll('.page').forEach(p=>p.classList.add('hidden'));
     document.querySelectorAll('#nav .navBtn').forEach(b=>b.classList.toggle('active',b.dataset.page===id));
     $(id)?.classList.remove('hidden');
-    ({global:renderGlobal,strategies:renderStrategies,journal:renderJournal,accounts:renderAccounts,payouts:renderPayouts,certificates:renderCertificates,calendar:renderCalendar})[id]?.();
+    ({global:renderGlobal,strategies:renderStrategies,journal:renderJournal,accounts:renderAccounts,propfirm:renderPropfirm,calendar:renderCalendar})[id]?.();
     window.scrollTo({top:0,behavior:'smooth'});
   }
-  function openTrade(id,strat){
-    editingTrade=id||null;$('tradeForm').reset();fillAccountSelects();const t=id?trades.find(x=>x.id===id):null,sel=$('tStrategy');
-    setText('tradeTitle',t?'Edit Trade':'Tambah Trade');
-    if(t){if(t.strategy&&![...sel.options].some(o=>o.value===t.strategy))sel.add(new Option(t.strategy,t.strategy));
-      $('tAccount').value=t.account_id||'';$('tDate').value=dayKey(t.trade_date)||'';sel.value=t.strategy||'Lainnya';$('tSymbol').value=t.symbol||'';$('tSide').value=t.side||'BUY';$('tEntry').value=t.entry??'';$('tExit').value=t.exit??'';$('tRisk').value=t.risk??'';$('tPL').value=t.pl??'';$('tTF').value=t.timeframe||'';$('tSession').value=t.session||'';$('tNotes').value=t.notes||'';}
-    else{$('tDate').value=dayKey(new Date());sel.value=strat||STRATS[0].k;$('tSymbol').value=(STRATS.find(x=>x.k===sel.value)||{}).sym||'';}
-    msg('tradeMsg','');show('tradeModal',true);
+  const accRowsHTML=l=>l.map(a=>`<label class="accRow"><input type="checkbox" data-acc="${esc(a.id)}"><span>${esc(a.firm)} — ${esc(a.account_name)}</span><input type="number" step="any" data-risk placeholder="Risk $"><input type="number" step="any" data-pl placeholder="P/L $ (auto R×risk)"></label>`).join('')||'<p class="muted">Belum ada akun berjalan. Catat ke jurnal strategi saja, atau tambah akun dulu.</p>';
+  function openTrade(strat){
+    tMode='new';tEditId=null;$('tradeForm').reset();setText('tradeTitle','Catat Trade');$('tAccList').innerHTML=accRowsHTML(accounts.filter(a=>!isArch(a)));
+    ['tIdeaBox','tAccBox','tMakeLbl'].forEach(i=>show(i,true));$('tDate').value=dayKey(new Date());$('tStrategy').value=strat||STRATS[0].k;msg('tradeMsg','');show('tradeModal',true);
+  }
+  function editIdea(id){
+    const t=ideas.find(x=>x.id===id);if(!t)return;tMode='idea';tEditId=id;$('tradeForm').reset();setText('tradeTitle','Edit Jurnal Strategi');
+    show('tIdeaBox',true);show('tAccBox',false);show('tMakeLbl',false);const sel=$('tStrategy');if(![...sel.options].some(o=>o.value===t.strategy))sel.add(new Option(t.strategy,t.strategy));
+    sel.value=t.strategy;$('tDate').value=dayKey(t.trade_date)||'';$('tSide').value=t.side||'BUY';$('tSession').value=t.session||'';$('tTF').value=t.timeframe||'';$('tR').value=t.r_result??'';$('tNotes').value=t.notes||'';msg('tradeMsg','');show('tradeModal',true);
   }
   async function saveTrade(e){
-    e.preventDefault();if(!user)return msg('tradeMsg','Login admin diperlukan.');msg('tradeMsg','Menyimpan...');
-    const old=editingTrade?trades.find(x=>x.id===editingTrade):null,dv=$('tDate').value;
-    const row={account_id:$('tAccount').value||null,trade_date:dv?new Date(dv+'T12:00:00').toISOString():(old?.trade_date||new Date().toISOString()),symbol:$('tSymbol').value.trim().toUpperCase(),side:$('tSide').value,entry:num('tEntry'),exit:num('tExit'),risk:num('tRisk'),pl:num('tPL'),strategy:$('tStrategy').value,timeframe:$('tTF').value.trim(),session:$('tSession').value.trim(),notes:$('tNotes').value.trim()};
-    const q=editingTrade?sb.from('trades').update(row).eq('id',editingTrade).eq('user_id',user.id):sb.from('trades').insert({...row,user_id:user.id});
-    const {error}=await q;if(error){msg('tradeMsg',error.message);return}
-    editingTrade=null;$('tradeForm').reset();show('tradeModal',false);await loadAll(true);
+    e.preventDefault();if(!user)return msg('tradeMsg','Login admin diperlukan.');
+    const dv=$('tDate').value,old=tMode==='idea'?ideas.find(x=>x.id===tEditId):null,r=parseFloat($('tR').value);
+    const base={trade_date:dv?new Date(dv+'T12:00:00').toISOString():(old?.trade_date||new Date().toISOString()),strategy:$('tStrategy').value,side:$('tSide').value,session:$('tSession').value.trim(),timeframe:$('tTF').value.trim(),notes:$('tNotes').value.trim()};
+    if(tMode==='idea'){if(!Number.isFinite(r))return msg('tradeMsg','Isi hasil dalam R.');msg('tradeMsg','Menyimpan...');const {error}=await sb.from('strategy_trades').update({...base,r_result:r}).eq('id',tEditId).eq('user_id',user.id);if(error)return msg('tradeMsg',error.message);show('tradeModal',false);await loadAll(true);return}
+    const makeIdea=$('tMakeIdea').checked;
+    const picks=[...document.querySelectorAll('#tAccList .accRow')].filter(l=>l.querySelector('[data-acc]').checked).map(l=>{const risk=parseFloat(l.querySelector('[data-risk]').value),pl=parseFloat(l.querySelector('[data-pl]').value);return {id:l.querySelector('[data-acc]').dataset.acc,risk:Number.isFinite(risk)?risk:0,pl:Number.isFinite(pl)?pl:(Number.isFinite(risk)&&Number.isFinite(r)?+(risk*r).toFixed(2):NaN)}});
+    if(makeIdea&&!Number.isFinite(r))return msg('tradeMsg','Isi hasil trade dalam R (mis. 2.5 atau -1).');
+    if(!makeIdea&&!picks.length)return msg('tradeMsg','Aktifkan jurnal strategi atau centang minimal satu akun.');
+    if(picks.some(p=>!Number.isFinite(p.pl)))return msg('tradeMsg','Isi P/L $ (atau Risk $ + hasil R) untuk tiap akun yang dicentang.');
+    msg('tradeMsg','Menyimpan...');let ideaId=null;
+    if(makeIdea){const {data,error}=await sb.from('strategy_trades').insert({...base,user_id:user.id,r_result:r}).select('id').single();if(error)return msg('tradeMsg',error.message);ideaId=data.id}
+    if(picks.length){const sym=(STRATS.find(x=>x.k===base.strategy)||{}).sym||'';const {error}=await sb.from('trades').insert(picks.map(p=>({user_id:user.id,account_id:p.id,trade_date:base.trade_date,symbol:sym,side:base.side,entry:0,exit:0,risk:p.risk,pl:p.pl,strategy:base.strategy,timeframe:base.timeframe,session:base.session,notes:base.notes,idea_id:ideaId})));if(error)return msg('tradeMsg',error.message+' — pastikan supabase_setup.sql sudah dijalankan.')}
+    $('tradeForm').reset();show('tradeModal',false);await loadAll(true);
   }
+  async function editAcc(id){const t=trades.find(x=>x.id===id);if(!t||!user)return;const v=prompt('Ubah P/L $ entri ini:',t.pl);if(v===null)return;const n=Number(v);if(v.trim()===''||!Number.isFinite(n))return alert('Angka tidak valid');const {error}=await sb.from('trades').update({pl:n}).eq('id',id).eq('user_id',user.id);if(error)alert(error.message);else await loadAll(true)}
+  async function deleteIdea(id){if(!user||!confirm('Hapus ide trade dari jurnal strategi? (entri akun terkait tetap ada)'))return;const {error}=await sb.from('strategy_trades').delete().eq('id',id).eq('user_id',user.id);if(error)alert(error.message);else await loadAll(true)}
 
   function bindUI(){
     $('loginOpen')?.addEventListener('click',()=>{show('loginModal',true);$('email')?.focus()});$('logout')?.addEventListener('click',()=>sb.auth.signOut());
     $('loginForm')?.addEventListener('submit',async e=>{e.preventDefault();msg('loginMsg','Login...');const {error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)msg('loginMsg',error.message);else show('loginModal',false)});
     document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.close,false)));
     document.querySelectorAll('#nav .navBtn').forEach(b=>b.addEventListener('click',()=>openPage(b.dataset.page)));
-    $('search')?.addEventListener('input',renderJournal);$('jStrat')?.addEventListener('change',renderJournal);$('export')?.addEventListener('click',exportCSV);
-    ['quickTrade','journalAdd','stratAdd'].forEach(id=>$(id)?.addEventListener('click',()=>openTrade(null,id==='stratAdd'?curStrat:null)));
-    $('tStrategy')?.addEventListener('change',()=>{const s=STRATS.find(x=>x.k===$('tStrategy').value);if(s)$('tSymbol').value=s.sym});
-    $('tradeForm')?.addEventListener('submit',saveTrade);$('addAccount')?.addEventListener('click',()=>{editingAccount=null;$('accountForm').reset();show('accountModal',true)});$('accountForm')?.addEventListener('submit',saveAccount);$('addPayout')?.addEventListener('click',()=>{fillAccountSelects();show('payoutModal',true)});$('payoutForm')?.addEventListener('submit',savePayout);
+    $('search')?.addEventListener('input',renderJournal);$('jAcc')?.addEventListener('change',renderJournal);$('export')?.addEventListener('click',exportCSV);
+    ['quickTrade','journalAdd','stratAdd'].forEach(id=>$(id)?.addEventListener('click',()=>openTrade(id==='stratAdd'?curStrat:null)));
+    $('tradeForm')?.addEventListener('submit',saveTrade);
+    $('addAccount')?.addEventListener('click',()=>{editingAccount=null;$('accountForm').reset();$('aStart').value=dayKey(new Date());show('accountModal',true)});$('accountForm')?.addEventListener('submit',saveAccount);
+    $('addPayout')?.addEventListener('click',()=>{fillAccountSelects();$('payoutForm').reset();show('payoutModal',true)});$('payoutForm')?.addEventListener('submit',savePayout);
     document.querySelectorAll('.addCertBtn').forEach(b=>b.addEventListener('click',()=>{fillAccountSelects();$('certForm')?.reset();msg('certMsg','');show('certModal',true)}));$('certForm')?.addEventListener('submit',saveCertificate);
-    const mv=n=>{const c=window.__cal||(window.__cal=new Date());c.setMonth(c.getMonth()+n);renderCalendar()};
-    $('prevMonth')?.addEventListener('click',()=>mv(-1));$('nextMonth')?.addEventListener('click',()=>mv(1));$('todayMonth')?.addEventListener('click',()=>{window.__cal=new Date();renderCalendar()});
+    const mv=(k,n,fn)=>{cals[k]=new Date(cals[k].getFullYear(),cals[k].getMonth()+n,1);fn()};
+    [['prevMonth','cal',-1,renderCalendar],['nextMonth','cal',1,renderCalendar],['scPrev','strat',-1,renderStratCal],['scNext','strat',1,renderStratCal]].forEach(([id,k,n,fn])=>$(id)?.addEventListener('click',()=>mv(k,n,fn)));
+    $('todayMonth')?.addEventListener('click',()=>{cals.cal=new Date();renderCalendar()});$('scToday')?.addEventListener('click',()=>{cals.strat=new Date();renderStratCal()});$('calSel')?.addEventListener('change',renderCalendar);
     document.addEventListener('click',e=>{const g=s=>e.target.closest(s);let x;
-      if(x=g('[data-delete-trade]'))deleteTrade(x.dataset.deleteTrade);if(x=g('[data-edit-trade]'))openTrade(x.dataset.editTrade);
+      if(x=g('[data-delete-trade]'))deleteTrade(x.dataset.deleteTrade);if(x=g('[data-edit-acc]'))editAcc(x.dataset.editAcc);
+      if(x=g('[data-edit-idea]'))editIdea(x.dataset.editIdea);if(x=g('[data-delete-idea]'))deleteIdea(x.dataset.deleteIdea);
       if(x=g('[data-edit-account]'))editAccount(x.dataset.editAccount);if(x=g('[data-delete-account]'))removeAccount(x.dataset.deleteAccount);if(x=g('[data-delete-cert]'))deleteCertificate(x.dataset.deleteCert);
+      if(x=g('[data-adv]'))advanceAccount(x.dataset.adv);if(x=g('[data-fail]'))failAccount(x.dataset.fail);if(x=g('[data-react]'))reactivateAccount(x.dataset.react);if(x=g('[data-bal]'))setBalance(x.dataset.bal);
+      if(x=g('[data-pay-acc]')){fillAccountSelects();$('payoutForm').reset();$('pAccount').value=x.dataset.payAcc;show('payoutModal',true)}
+      if(x=g('[data-cert-acc]')){fillAccountSelects();$('certForm').reset();msg('certMsg','');$('cAccount').value=x.dataset.certAcc;show('certModal',true)}
+      if(x=g('[data-acc-view]')){accView=x.dataset.accView;renderAccounts()}
+      if(x=g('[data-jacc]')){pendJacc=x.dataset.jacc;openPage('journal')}
       if(x=g('[data-strat-tab]')){curStrat=x.dataset.stratTab;renderStrategies()}
       if(x=g('[data-strat]')){curStrat=x.dataset.strat;openPage('strategies')}});
-    document.addEventListener('change',e=>{const s=e.target.closest('[data-status-select]');if(s)setAccountStatus(s.dataset.statusSelect,s.value)});
   }
   document.addEventListener('DOMContentLoaded',init);
 })();
