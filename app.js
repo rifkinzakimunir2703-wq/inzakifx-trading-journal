@@ -359,7 +359,7 @@
     return g+key+more;
   }
   const actBtns=(ed,del)=>user?`<div class="tradeAct"><button class="secondary" data-${ed}>Edit</button><button class="secondary" data-${del}>Hapus</button></div>`:'';
-  const ideaRows=l=>l.map(t=>{const n=trades.filter(x=>x.idea_id===t.id).length;return `<div class="trade"><div><span class="tag">${esc(t.side||'—')}</span> <span class="tag">${esc(t.strategy)}</span><small>${new Date(t.trade_date).toLocaleDateString('id-ID')} · ${esc(t.session||'')} ${esc(t.timeframe||'')}${n?` · ${n} akun`:''}</small></div><div><b class="${pn(rOf(t))}">${fmtR(rOf(t))}</b></div>${t.notes?`<small class="muted"> ${esc(t.notes)}</small>`:''}${actBtns('edit-idea="'+esc(t.id)+'"','delete-idea="'+esc(t.id)+'"')}</div>`}).join('')||'<p class="muted">Belum ada ide trade.</p>';
+  const ideaRows=l=>l.map(t=>{const n=trades.filter(x=>x.idea_id===t.id).length;return `<div class="trade"><div><span class="tag">${esc(t.side||'—')}</span> <span class="tag">${esc(t.strategy)}</span><small>${new Date(t.trade_date).toLocaleDateString('id-ID')} · ${esc(t.session||'')} ${esc(t.timeframe||'')}${n?` · ${n} akun`:''}</small></div><div><b class="${pn(rOf(t))}">${fmtR(rOf(t))}</b></div>${t.notes?`<small class="muted"> ${esc(t.notes)}</small>`:''}${actBtns('edit-idea="'+esc(t.id)+'"','delete-idea="'+esc(t.id)+'"')}${user?`<select class="moveSel" data-move-idea="${esc(t.id)}" aria-label="Pindah strategi"><option value="">Pindah ke strategi…</option>${STRATS.filter(s=>s.k!==t.strategy).map(s=>`<option>${esc(s.k)}</option>`).join('')}</select>`:''}</div>`}).join('')||'<p class="muted">Belum ada ide trade.</p>';
   const tradeRows=l=>l.map(t=>{const a=accounts.find(x=>x.id===t.account_id);return `<div class="trade"><div><b>${esc(a?a.firm+' — '+a.account_name:'Tanpa akun')}</b> <span class="tag">${esc(t.side||'—')}</span> <span class="tag">${esc(t.strategy||'—')}</span><small>${new Date(t.trade_date).toLocaleDateString('id-ID')} · ${esc(t.session||'')}${Number(t.risk)>0?` · risk ${money(t.risk)} (${(plOf(t)/Number(t.risk)).toFixed(2)}R)`:''}</small></div><div><b class="${pn(plOf(t))}">${money(t.pl)}</b></div>${t.notes?`<small class="muted"> ${esc(t.notes)}</small>`:''}${actBtns('edit-acc="'+esc(t.id)+'"','delete-trade="'+esc(t.id)+'"')}</div>`}).join('')||'<p class="muted">Belum ada entri.</p>';
   function groupBox(id,rows,fn,get,f){const m={};rows.forEach(t=>{const k=fn(t),v=get(t);(m[k]=m[k]||{n:0,w:0,s:0});m[k].n++;m[k].s+=v;if(v>0)m[k].w++});$(id).innerHTML=Object.entries(m).sort((a,b)=>b[1].s-a[1].s).map(([k,v])=>`<div class="trade"><div><b>${esc(k)}</b></div><small>${v.n} trade · ${(v.w/v.n*100).toFixed(0)}% WR · <b class="${pn(v.s)}">${f(v.s)}</b></small></div>`).join('')||'<p class="muted">Belum ada data.</p>'}
   function fillAccountSelects(){const o=accounts.map(a=>`<option value="${esc(a.id)}">${esc(a.firm)} — ${esc(a.account_name)}</option>`).join('');['pAccount','cAccount'].forEach(id=>{const s=$(id);if(!s)return;const old=s.value;s.innerHTML='<option value="">Pilih akun</option>'+o;if([...s.options].some(x=>x.value===old))s.value=old})}
@@ -370,7 +370,7 @@
     const I=inP(ideas),T=inP(trades),fs=fullStats(I,rOf),fa=fullStats(T,plOf),names=STRATS.map(s=>s.k),DAYS=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
     document.querySelectorAll('[data-period]').forEach(b=>b.classList.toggle('active',b.dataset.period===period));
     $('gStatsS').innerHTML=statCards(fs,fmtR);drawChart($('equity'),fs.ser,fmtR);setText('equityLabel',fmtR(fs.net));valueClass('equityLabel',fs.net);
-    $('stratTable').innerHTML=[...names,'Strategi Lain'].map(k=>{const o=k==='Strategi Lain',r=I.filter(t=>o?!names.includes(t.strategy):t.strategy===k);if(o&&!r.length)return'';const s=fullStats(r,rOf);return `<tr class="${o?'':'clickRow'}" ${o?'':`data-strat="${esc(k)}"`}><td><b>${esc(k)}</b>${s.n<10?' <span class="tag">sampel kecil</span>':''}</td><td>${s.n}</td><td>${s.wr.toFixed(1)}%</td><td class="${pn(s.net)}">${fmtR(s.net)}</td><td>${pfT(s)}</td><td>${fmtR(s.exp)}</td><td class="negative">${fmtR(-s.dd)}</td></tr>`}).join('');
+    $('stratTable').innerHTML=[...names,'Strategi Lain'].map(k=>{const o=k==='Strategi Lain',r=I.filter(t=>o?!names.includes(t.strategy):t.strategy===k);if(o&&!r.length)return'';const s=fullStats(r,rOf);return `<tr class="clickRow" data-strat="${o?OTHER:esc(k)}"><td><b>${esc(k)}</b>${s.n<10?' <span class="tag">sampel kecil</span>':''}</td><td>${s.n}</td><td>${s.wr.toFixed(1)}%</td><td class="${pn(s.net)}">${fmtR(s.net)}</td><td>${pfT(s)}</td><td>${fmtR(s.exp)}</td><td class="negative">${fmtR(-s.dd)}</td></tr>`}).join('')+`<tr class="clickRow" data-strat="${GLOBAL}"><td><b>Total Global</b></td><td>${fs.n}</td><td>${fs.wr.toFixed(1)}%</td><td class="${pn(fs.net)}">${fmtR(fs.net)}</td><td>${pfT(fs)}</td><td>${fmtR(fs.exp)}</td><td class="negative">${fmtR(-fs.dd)}</td></tr>`;
     $('gStatsA').innerHTML=statCards(fa,money);drawChart($('equityAcc'),fa.ser,money);setText('equityAccLabel',money(fa.net));valueClass('equityAccLabel',fa.net);
     groupBox('gBySession',fs.rows,t=>t.session||'Tanpa session',rOf,fmtR);groupBox('gByDay',fs.rows,t=>DAYS[new Date(t.trade_date).getDay()],rOf,fmtR);groupBox('gByHour',fs.rows,t=>String(new Date(t.trade_date).getHours()).padStart(2,'0')+':00',rOf,fmtR);
     renderHome(fs);
@@ -390,10 +390,20 @@
     $('gLive').innerHTML=live.map(a=>{const as=stats(trades.filter(t=>t.account_id===a.id).map(t=>({pl:plOf(t)}))),st=canonicalStatus(a.status),size=Number(a.account_size||0),bal=balOf(a),prof=bal-size,tgt=size*Number(a.target_pct||0)/100,prog=tgt>0?Math.max(0,Math.min(100,prof/tgt*100)):0;
       return `<div class="liveCard"><div class="row"><b>${esc(a.firm)} <span class="muted">#${esc(a.account_name)}</span></b><span class="status ${accountCategory(a.status)}">${esc(st)}</span></div><div class="row"><span class="muted">${money(size)}</span><b class="${pn(prof)}">${money(prof)}</b></div><small class="muted">${as.n} trade · WR ${as.wr.toFixed(0)}% · DD ${money(as.dd)}${hasLive(a)?' · '+(liveFresh(a)?'LIVE':'OFFLINE'):''}</small><div class="bar"><i style="width:${prog}%;background:#16D99A"></i></div><small class="muted">Target ${prog.toFixed(0)}%</small></div>`}).join('')||'<p class="muted">Belum ada akun berjalan.</p>';
   }
+  const OTHER='__other',GLOBAL='__global',isMain=k=>STRATS.some(s=>s.k===k);
+  const ideasOf=k=>k===GLOBAL?ideas:k===OTHER?ideas.filter(t=>!isMain(t.strategy)):ideas.filter(t=>t.strategy===k);
+  function renderGlobalAcc(){
+    const fa=fullStats(trades,plOf);
+    $('stratAccStats').innerHTML=statCards(fa,money);drawChart($('stratAccChart'),fa.ser,money);setText('stratAccNet',money(fa.net));valueClass('stratAccNet',fa.net);
+    $('stratAccTable').innerHTML=accounts.map(x=>({x,s:fullStats(trades.filter(t=>t.account_id===x.id),plOf)})).filter(o=>o.s.n).sort((p,q)=>q.s.net-p.s.net).map(({x,s})=>`<tr><td><b>${esc(x.firm)}</b> <span class="muted">#${esc(x.account_name)}</span></td><td>${s.n}</td><td>${s.wr.toFixed(1)}%</td><td class="${pn(s.net)}">${money(s.net)}</td><td>${pfT(s)}</td><td class="negative">${money(-s.dd)}</td></tr>`).join('')||'<tr><td colspan="6" class="muted center">Belum ada entri akun.</td></tr>';
+    groupBox('accByStrat',trades,t=>t.strategy||'Tanpa strategi',plOf,money);
+  }
   function renderStrategies(){
-    $('stratTabs').innerHTML=STRATS.map(s=>`<button class="navBtn ${s.k===curStrat?'active':''}" data-strat-tab="${esc(s.k)}">${esc(s.k)}</button>`).join('');
-    const f=fullStats(ideas.filter(t=>t.strategy===curStrat),rOf);
-    setText('stratTitle',curStrat);$('stratStats').innerHTML=statCards(f,fmtR);drawChart($('stratChart'),f.ser,fmtR);setText('stratEq',fmtR(f.net));valueClass('stratEq',f.net);
+    const nO=ideas.filter(t=>!isMain(t.strategy)).length;
+    $('stratTabs').innerHTML=[...STRATS.map(s=>[s.k,s.k]),[OTHER,'Lainnya'+(nO?` (${nO})`:'')],[GLOBAL,'Global']].map(([k,l])=>`<button class="navBtn ${k===curStrat?'active':''}" data-strat-tab="${esc(k)}">${esc(l)}</button>`).join('');
+    const f=fullStats(ideasOf(curStrat),rOf),multi=curStrat===OTHER||curStrat===GLOBAL;
+    show('byStratPanel',multi);show('stratAccPanel',curStrat===GLOBAL);if(multi)groupBox('byStrat',f.rows,t=>t.strategy||'—',rOf,fmtR);if(curStrat===GLOBAL)renderGlobalAcc();
+    setText('stratTitle',curStrat===GLOBAL?'Global (semua strategi)':curStrat===OTHER?'Strategi Lainnya':curStrat);$('stratStats').innerHTML=statCards(f,fmtR);drawChart($('stratChart'),f.ser,fmtR);setText('stratEq',fmtR(f.net));valueClass('stratEq',f.net);
     groupBox('bySession',f.rows,t=>t.session||'Tanpa session',rOf,fmtR);groupBox('byDay',f.rows,t=>['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'][new Date(t.trade_date).getDay()],rOf,fmtR);groupBox('bySide',f.rows,t=>t.side||'—',rOf,fmtR);
     $('stratTrades').innerHTML=ideaRows(f.rows.slice().reverse().slice(0,30));renderStratCal();
   }
@@ -430,7 +440,7 @@
     if(v.startsWith('s:'))buildCal('calendarGrid','monthTitle','monthSum',cals.cal,ideas.filter(t=>t.strategy===id),rOf,fmtR);
     else buildCal('calendarGrid','monthTitle','monthSum',cals.cal,id?trades.filter(t=>t.account_id===id):trades,plOf,money);
   }
-  function renderStratCal(){buildCal('stratCal','scTitle','scSum',cals.strat,ideas.filter(t=>t.strategy===curStrat),rOf,fmtR)}
+  function renderStratCal(){buildCal('stratCal','scTitle','scSum',cals.strat,ideasOf(curStrat),rOf,fmtR)}
   function renderAll(){renderGlobal();renderStrategies();renderJournal();renderAccounts();renderMonitor();renderPropfirm();renderCalendar();fillAccountSelects();}
   function openPage(id){
     document.querySelectorAll('.page').forEach(p=>p.classList.add('hidden'));
@@ -453,7 +463,7 @@
     e.preventDefault();if(!user)return msg('tradeMsg','Login admin diperlukan.');
     const dv=$('tDate').value,old=tMode==='idea'?ideas.find(x=>x.id===tEditId):null,r=parseFloat($('tR').value);
     const base={trade_date:dv?new Date(dv+'T'+($('tTime').value||'12:00')+':00').toISOString():(old?.trade_date||new Date().toISOString()),strategy:stratName(),side:$('tSide').value,session:$('tSession').value.trim(),timeframe:$('tTF').value.trim(),notes:$('tNotes').value.trim()};
-    if(tMode==='idea'){if(!Number.isFinite(r))return msg('tradeMsg','Isi hasil dalam R.');msg('tradeMsg','Menyimpan...');const {error}=await sb.from('strategy_trades').update({...base,r_result:r}).eq('id',tEditId).eq('user_id',user.id);if(error)return msg('tradeMsg',error.message);show('tradeModal',false);await loadAll(true);return}
+    if(tMode==='idea'){if(!Number.isFinite(r))return msg('tradeMsg','Isi hasil dalam R.');msg('tradeMsg','Menyimpan...');const {error}=await sb.from('strategy_trades').update({...base,r_result:r}).eq('id',tEditId).eq('user_id',user.id);if(error)return msg('tradeMsg',error.message);await sb.from('trades').update({strategy:base.strategy}).eq('idea_id',tEditId).eq('user_id',user.id);show('tradeModal',false);await loadAll(true);return}
     const makeIdea=$('tMakeIdea').checked;
     const picks=[...document.querySelectorAll('#tAccList .accRow')].filter(l=>l.querySelector('[data-acc]').checked).map(l=>{const risk=parseFloat(l.querySelector('[data-risk]').value),pl=parseFloat(l.querySelector('[data-pl]').value);return {id:l.querySelector('[data-acc]').dataset.acc,risk:Number.isFinite(risk)?risk:0,pl:Number.isFinite(pl)?pl:(Number.isFinite(risk)&&Number.isFinite(r)?+(risk*r).toFixed(2):NaN)}});
     if(makeIdea&&!Number.isFinite(r))return msg('tradeMsg','Isi hasil trade dalam R (mis. 2.5 atau -1).');
@@ -465,6 +475,13 @@
     $('tradeForm').reset();show('tradeModal',false);await loadAll(true);
   }
   async function editAcc(id){const t=trades.find(x=>x.id===id);if(!t||!user)return;const v=prompt('Ubah P/L $ entri ini:',t.pl);if(v===null)return;const n=Number(v);if(v.trim()===''||!Number.isFinite(n))return alert('Angka tidak valid');const {error}=await sb.from('trades').update({pl:n}).eq('id',id).eq('user_id',user.id);if(error)alert(error.message);else await loadAll(true)}
+  async function moveIdea(id,to){
+    const t=ideas.find(x=>x.id===id);if(!user||!t||!to||t.strategy===to)return;
+    if(!confirm(`Pindahkan ide trade dari "${t.strategy}" ke "${to}"? Entri akun terkait ikut dipindah.`))return;
+    const r1=await sb.from('strategy_trades').update({strategy:to}).eq('id',id).eq('user_id',user.id);if(r1.error)return alert(r1.error.message);
+    const r2=await sb.from('trades').update({strategy:to}).eq('idea_id',id).eq('user_id',user.id);if(r2.error)alert('Ide sudah dipindah, tapi entri akun gagal diperbarui: '+r2.error.message);
+    await loadAll(true);
+  }
   async function deleteIdea(id){if(!user||!confirm('Hapus ide trade dari jurnal strategi? (entri akun terkait tetap ada)'))return;const {error}=await sb.from('strategy_trades').delete().eq('id',id).eq('user_id',user.id);if(error)alert(error.message);else await loadAll(true)}
 
   window.INZAKI_DATA=()=>({ideas,trades,accounts,payouts,canon:canonicalStatus});
@@ -477,7 +494,7 @@
     document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.modal:not(.hidden)').forEach(m=>m.classList.add('hidden'))});
     let rz;window.addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{const cur=document.querySelector('.page:not(.hidden)')?.id;({global:renderGlobal,strategies:renderStrategies})[cur]?.()},250)});
     $('search')?.addEventListener('input',renderJournal);$('jAcc')?.addEventListener('change',renderJournal);$('export')?.addEventListener('click',exportCSV);
-    ['quickTrade','journalAdd','stratAdd'].forEach(id=>$(id)?.addEventListener('click',()=>openTrade(id==='stratAdd'?curStrat:null)));
+    ['quickTrade','journalAdd','stratAdd'].forEach(id=>$(id)?.addEventListener('click',()=>openTrade(id==='stratAdd'&&isMain(curStrat)?curStrat:null)));
     $('tradeForm')?.addEventListener('submit',saveTrade);$('eaImportForm')?.addEventListener('submit',saveEaImport);$('eaToggle')?.addEventListener('click',()=>{eaShowAll=!eaShowAll;renderEaTrades()});$('eiStrat')?.addEventListener('change',()=>$('eiPair').classList.toggle('hidden',$('eiStrat').value!=='Lainnya'));$('tStrategy')?.addEventListener('change',togglePair);
     ['accFirm','accPhase','accSort'].forEach(id=>$(id)?.addEventListener('change',renderAccounts));
     $('addAccount')?.addEventListener('click',()=>{editingAccount=null;$('accountForm').reset();$('aStart').value=dayKey(new Date());show('accountModal',true)});$('accountForm')?.addEventListener('submit',saveAccount);
@@ -486,6 +503,7 @@
     const mv=(k,n,fn)=>{cals[k]=new Date(cals[k].getFullYear(),cals[k].getMonth()+n,1);fn()};
     [['prevMonth','cal',-1,renderCalendar],['nextMonth','cal',1,renderCalendar],['scPrev','strat',-1,renderStratCal],['scNext','strat',1,renderStratCal]].forEach(([id,k,n,fn])=>$(id)?.addEventListener('click',()=>mv(k,n,fn)));
     $('todayMonth')?.addEventListener('click',()=>{cals.cal=new Date();renderCalendar()});$('scToday')?.addEventListener('click',()=>{cals.strat=new Date();renderStratCal()});$('calSel')?.addEventListener('change',renderCalendar);
+    document.addEventListener('change',e=>{const x=e.target.closest('[data-move-idea]');if(!x)return;const v=x.value;x.value='';moveIdea(x.dataset.moveIdea,v)});
     document.addEventListener('click',e=>{const g=s=>e.target.closest(s);let x;
       if(x=g('[data-delete-trade]'))deleteTrade(x.dataset.deleteTrade);if(x=g('[data-edit-acc]'))editAcc(x.dataset.editAcc);
       if(x=g('[data-edit-idea]'))editIdea(x.dataset.editIdea);if(x=g('[data-delete-idea]'))deleteIdea(x.dataset.deleteIdea);
