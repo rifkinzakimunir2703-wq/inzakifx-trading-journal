@@ -509,7 +509,7 @@
   }
   async function deleteIdea(id){if(!user||!confirm('Hapus ide trade dari jurnal strategi? (entri akun terkait tetap ada)'))return;const {error}=await sb.from('strategy_trades').delete().eq('id',id).eq('user_id',user.id);if(error)alert(error.message);else await loadAll(true)}
 
-  window.INZAKI_DATA=()=>({ideas,trades,accounts,payouts,canon:canonicalStatus});
+  window.INZAKI_DATA=()=>({ideas,trades,accounts,payouts,canon:canonicalStatus,bal:balOf,calc:liveCalc});
   function bindUI(){
     $('loginOpen')?.addEventListener('click',()=>{show('loginModal',true);$('email')?.focus()});$('logout')?.addEventListener('click',()=>sb.auth.signOut());
     $('loginForm')?.addEventListener('submit',async e=>{e.preventDefault();msg('loginMsg','Login...');const {error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)msg('loginMsg',error.message);else show('loginModal',false)});

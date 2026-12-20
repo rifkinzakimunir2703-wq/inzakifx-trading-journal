@@ -25,7 +25,7 @@ const cens=()=>!!($('cgCens')&&$('cgCens').checked);
 const aName=(d,a)=>cens()?'Akun '+(d.accounts.indexOf(a)+1):(a.account_name||'-');
 const aLbl=(d,a)=>(a.firm||'')+' · '+(cens()?'Akun '+(d.accounts.indexOf(a)+1):(a.account_name||''));
 const sumPl=(d,id)=>d.trades.filter(t=>t.account_id===id).reduce((a,t)=>a+plOf(t),0);
-const balOf=(d,a)=>(a.current_balance!=null&&a.current_balance!=='')?Number(a.current_balance):Number(a.account_size||0)+sumPl(d,a.id);
+const balOf=(d,a)=>d.bal?d.bal(a):(a.current_balance!=null&&a.current_balance!=='')?Number(a.current_balance):Number(a.account_size||0)+sumPl(d,a.id);
 const PER={'':'semua waktu','7':'7 hari terakhir','30':'30 hari terakhir',mtd:'bulan ini',lm:'bulan lalu',ytd:'tahun ini'};
 function range(per){const n=new Date(),y=n.getFullYear(),m=n.getMonth(),ago=k=>{const s=new Date(n);s.setDate(s.getDate()-k);return dk(s)};
   if(per==='7')return[ago(6),dk(n)];if(per==='30')return[ago(29),dk(n)];if(per==='mtd')return[dk(new Date(y,m,1)),dk(n)];
@@ -131,7 +131,7 @@ async function build(T,UI){
     cap=capTxt(['History trade '+pairLabel()+' ('+perLabel()+')','Total '+fm(S.net)+' dari '+S.n+' trade, win rate '+Math.round(S.wr)+'%'],F.pair)}
 
   if(T==='progres'){const PH=$('cgPhase').value,one=F.acc?d.accounts.find(a=>String(a.id)===F.acc):null,live=d.accounts.filter(a=>!['Fail','Closed'].includes(d.canon(a.status))&&(!PH||d.canon(a.status)===PH));
-    if(one){const a=one,size=Number(a.account_size||0),bal=balOf(d,a),prof=bal-size,pc=size?prof/size*100:0,tgt=size*Number(a.target_pct||0)/100,prog=tgt>0?Math.max(0,Math.min(100,prof/tgt*100)):0,tk=dk(new Date()),dayPL=d.trades.filter(t=>t.account_id===a.id&&dk(t.trade_date)===tk).reduce((s,t)=>s+plOf(t),0),base=(bal-dayPL)>0?bal-dayPL:size,dlLim=base*Number(a.daily_loss_pct||0)/100,mdLim=size*Number(a.max_dd_pct||0)/100,dlUsed=Math.max(0,-dayPL),mdUsed=Math.max(0,size-bal),tr=d.trades.filter(t=>t.account_id===a.id),wins=tr.filter(t=>plOf(t)>0).length,wr=tr.length?Math.round(wins/tr.length*100):0,st=d.canon(a.status);
+    if(one){const a=one,size=Number(a.account_size||0),bal=balOf(d,a),prof=bal-size,pc=size?prof/size*100:0,tgt=size*Number(a.target_pct||0)/100,prog=tgt>0?Math.max(0,Math.min(100,prof/tgt*100)):0,tk=dk(new Date()),lc=d.calc?d.calc(a):null,dayPL=lc?lc.dPL:d.trades.filter(t=>t.account_id===a.id&&dk(t.trade_date)===tk).reduce((s,t)=>s+plOf(t),0),base=(bal-dayPL)>0?bal-dayPL:size,dlLim=lc?lc.dlLim:base*Number(a.daily_loss_pct||0)/100,mdLim=lc?lc.mdLim:size*Number(a.max_dd_pct||0)/100,dlUsed=lc?lc.dlUsed:Math.max(0,-dayPL),mdUsed=lc?lc.mdUsed:Math.max(0,size-bal),tr=d.trades.filter(t=>t.account_id===a.id),wins=tr.filter(t=>plOf(t)>0).length,wr=tr.length?Math.round(wins/tr.length*100):0,st=d.canon(a.status);
       x.fillStyle='#0f1a16';rr(x,56,312,968,220,32);x.fill();x.fillStyle=MU;x.font='600 24px Outfit';x.fillText('BALANCE',92,362);x.fillStyle='#fff';x.font='800 84px Outfit';x.fillText(money(bal),92,448,880);x.fillStyle=prof>=0?G:NEG;x.font='600 30px Outfit';x.fillText(fM(prof)+' · '+(pc>=0?'+':'')+pc.toFixed(2)+'%',92,502);
       tiles3(560,150,[['FASE',st,G],['TRADE',String(tr.length)],['WIN RATE',wr+'%']]);
       const row=(y,t,r,s,pct,col)=>{x.fillStyle='#0f1a16';rr(x,56,y,968,150,28);x.fill();x.fillStyle='#fff';x.font='600 28px Outfit';x.fillText(t,92,y+40);x.textAlign='right';x.fillStyle=MU;x.font='400 24px Outfit';x.fillText(r,988,y+40);x.textAlign='left';x.fillStyle=MU;x.font='400 24px Outfit';x.fillText(s,92,y+84);bar(92,y+106,896,pct,col)};
