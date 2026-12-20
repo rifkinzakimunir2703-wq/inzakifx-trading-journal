@@ -47,6 +47,8 @@ const DEF={entry:['INZAKI ENTRY MODEL',e=>e?sym(e.strategy)+' · '+(e.session||'
   hasil:['HASIL TRADE',()=>''],
   hist:['HISTORY TRADE',()=>'Riwayat '+pairLabel()+' · '+perLabel()],
   strategi:['WINRATE STRATEGI',()=>'Statistik per strategi · '+(($('cgPair')&&$('cgPair').value)?pairLabel()+' · ':'')+perLabel()],
+  kunci:['RINGKASAN KUNCI',()=>'Edge dan peluang lulus · '+perLabel()],
+  funnel:['FUNNEL AKUN',()=>'Dari beli sampai payout'],
   progres:['PROGRES AKUN',()=>accSub()],
   equity:['KURVA EQUITY',()=>pairLabel()+' · '+perLabel()],
   pairs:['PERBANDINGAN PAIR',()=>'Performa per pair · '+perLabel()],
@@ -60,9 +62,9 @@ const DEF={entry:['INZAKI ENTRY MODEL',e=>e?sym(e.strategy)+' · '+(e.session||'
   probabilitas:['PROBABILITAS LULUS',()=>'Simulasi Monte Carlo dari riwayat R'],
   kutipan:['DISIPLIN ADALAH EDGE YANG BERTUMBUH',()=>'Konsisten setiap sesi.'],
   edukasi:['TIPS RISK MANAGEMENT',()=>'Tetapkan risiko tetap per trade | Letakkan stop di titik invalidasi | Hitung ukuran lot dari jarak stop']};
-const LIVE_SUB=['hist','strategi','progres','equity','pairs','kalender','harian','bulanan'];
+const LIVE_SUB=['kunci','hist','strategi','progres','equity','pairs','kalender','harian','bulanan'];
 /* Kontrol yang relevan per template */
-const SHOW={cgE:['entry','hasil','mingguan','statistik','probabilitas'],cgSrc:['hist','equity','pairs','kalender','mingguan','harian','bulanan'],cgPair:['hist','strategi','equity','kalender','mingguan','harian','bulanan'],cgAcc:['hist','progres','equity','pairs','kalender','mingguan','harian','bulanan'],cgPer:['hist','strategi','equity','pairs'],cgRows:['hist'],cgPhase:['progres'],cgMonth:['kalender','bulanan'],cgDate:['harian'],cgPay:['payout'],cgFile:['entry','hasil','payout']};
+const SHOW={cgE:['entry','hasil','mingguan','statistik','probabilitas'],cgSrc:['hist','equity','pairs','kalender','mingguan','harian','bulanan'],cgPair:['hist','strategi','kunci','equity','kalender','mingguan','harian','bulanan'],cgAcc:['hist','progres','equity','pairs','kalender','mingguan','harian','bulanan'],cgPer:['hist','strategi','equity','pairs'],cgRows:['hist'],cgPhase:['progres'],cgMonth:['kalender','bulanan'],cgDate:['harian'],cgPay:['payout'],cgFile:['entry','hasil','payout']};
 function sync(){const T=$('cgT').value;Object.keys(SHOW).forEach(id=>{const l=$(id).closest('label');if(l)l.classList.toggle('hidden',!SHOW[id].includes(T))})}
 function ideaSel(){const s=$('cgE'),old=s.value;s.innerHTML='';D().ideas.slice().sort(byDate).slice(0,60).forEach(e=>{const o=document.createElement('option');o.value=e.id;o.textContent=sdate(e.trade_date)+' · '+e.strategy+' · '+fR(rOf(e));s.appendChild(o)});if(!s.options.length)s.innerHTML='<option value="">(belum ada trade)</option>';if(old&&[...s.options].some(o=>o.value===old))s.value=old}
 function pairSel(){const s=$('cgPair'),old=s.value,d=D(),set=new Set(BASEPAIRS);d.ideas.forEach(t=>set.add(pairOf(t)));d.trades.forEach(t=>set.add(pairOf(t)));set.delete('-');set.delete('');
@@ -260,12 +262,34 @@ async function build(T,UI){
     cap=capTxt(S&&S.n?['Statistik '+(e?e.strategy:'semua strategi'),'Expectancy '+fR(S.exp)+' · WR '+(S.wr*100).toFixed(1)+'% · PF '+(Number.isFinite(S.pf)?S.pf.toFixed(2):'∞')+' · '+S.n+' trade']:['Statistik strategi'],e?pairOf(e):'')}
 
   if(T==='probabilitas'){const Qn=window.INZAKI_QUANT,r=Qn?Qn.run(e?e.strategy:'',{},3000):null;
-    if(!r||!r.n)ph('Belum ada data trade strategi');else{const m=r.sim,P=r.P;x.textAlign='center';x.fillStyle=MU;x.font='600 26px Outfit';x.letterSpacing='4px';x.fillText('PELUANG LULUS CHALLENGE',540,380);x.letterSpacing='0px';x.fillStyle=G;x.font='800 230px Outfit';x.fillText((m.pass*100).toFixed(0)+'%',540,560);x.textAlign='left';
+    if(!r||!r.n)ph('Belum ada data trade strategi');else{const m=r.sim,P=r.P;x.textAlign='center';x.fillStyle=MU;x.font='600 26px Outfit';x.letterSpacing='4px';x.fillText('PELUANG LULUS CHALLENGE',540,380);x.letterSpacing='0px';x.fillStyle=G;x.font='800 230px Outfit';x.fillText((m.total*100).toFixed(0)+'%',540,560);x.fillStyle='#cfe8df';x.font='400 28px Outfit';x.fillText(r.band?'Interval 90%: '+(r.band.lo*100).toFixed(0)+'% – '+(r.band.hi*100).toFixed(0)+'%':'',540,650);x.textAlign='left';
     tiles3(760,160,[['GAGAL · MAX DD',(m.ddFail*100).toFixed(0)+'%'],['GAGAL · HARIAN',(m.dayFail*100).toFixed(0)+'%'],['TIMEOUT',(m.timeout*100).toFixed(0)+'%']]);
     x.fillStyle='#0f1a16';rr(x,56,960,968,250,32);x.fill();x.fillStyle=MU;x.font='600 22px Outfit';x.fillText('PARAMETER SIMULASI',92,1010);x.fillStyle='#fff';x.font='400 30px Outfit';
     x.fillText('Risiko '+P.risk+'% per trade · Target '+P.target+'%',92,1066);x.fillText('Max DD '+P.dd+'% · Loss harian '+P.daily+'%',92,1116);x.fillText('Median lulus '+(m.med?m.med+' hari':'-')+' · '+P.days+' hari maks',92,1166)}
-    foot('Bootstrap 3.000× dari '+(r?r.n:0)+' trade. Estimasi, bukan jaminan');
+    foot('Resample per hari dari '+(r?r.n:0)+' trade. Estimasi, bukan jaminan');
     cap=capTxt(r&&r.n?['Peluang lulus challenge '+(r.sim.pass*100).toFixed(0)+'% (simulasi Monte Carlo dari '+r.n+' trade)']:['Probabilitas lulus'],e?pairOf(e):'')}
+
+  const payInfo=()=>{const paid=d.payouts.filter(p=>String(p.status).toLowerCase()==='paid'),wp=new Set(paid.map(p=>p.account_id)).size,sum=paid.reduce((s,p)=>s+(Number(p.amount)||0),0);return{paid,wp,sum,avgPay:wp?sum/wp:0,fees:d.accounts.reduce((s,a)=>s+(Number(a.purchase_fee)||0),0),avgFee:d.accounts.length?d.accounts.reduce((s,a)=>s+(Number(a.purchase_fee)||0),0)/d.accounts.length:0}};
+  const pc1=v=>(v*100).toFixed(1)+'%';
+  if(T==='kunci'){const Qn=window.INZAKI_QUANT,rows=pick(d,'R',{pair:F.pair,per:F.per}),rs=rows.map(rOf);
+    if(!Qn||!rs.length)ph('Belum ada data trade strategi');else{const S=Qn.stats(rs),dsh=Qn.dash(),roll=Qn.roll(rs,20),pf=isFinite(S.pf)?S.pf.toFixed(2):'∞',I=payInfo(),ev=I.avgPay>0?dsh.sim.total*I.avgPay-I.avgFee:null;let eq=0,pk=0;rs.forEach(v=>{eq+=v;pk=Math.max(pk,eq)});
+      x.fillStyle='#0f1a16';rr(x,56,312,968,230,32);x.fill();x.fillStyle=MU;x.font='600 24px Outfit';x.fillText('EXPECTANCY / TRADE',92,362);x.fillStyle=S.exp>=0?G:RED;x.font='800 100px Outfit';x.fillText(fR(S.exp),92,455,560);
+      x.textAlign='right';x.fillStyle='#cfe8df';x.font='400 26px Outfit';x.fillText('CI 95%',988,386);x.fillText(fR(S.expCI[0])+' … '+fR(S.expCI[1]),988,430);x.fillStyle=MU;x.fillText(S.n+' trade',988,474);x.textAlign='left';
+      tiles3(566,150,[['WIN RATE',pc1(S.wr)],['PROFIT FACTOR',pf],['SQN',S.sqn.toFixed(2)]]);
+      tiles3(736,150,[['MAX DD',fR(-S.dd),RED],['DD SEKARANG',fR(-(pk-eq)),pk-eq>0?RED:'#fff'],['20 TRADE',roll==null?'-':fR(roll),roll!=null&&roll<S.expCI[0]?RED:G]]);
+      x.fillStyle='#0f1a16';rr(x,56,910,968,300,32);x.fill();x.fillStyle=MU;x.font='600 24px Outfit';x.fillText('PELUANG LULUS (MODEL)',92,960);x.fillStyle=G;x.font='800 130px Outfit';x.fillText((dsh.sim.total*100).toFixed(0)+'%',92,1090,420);
+      x.textAlign='right';x.fillStyle='#cfe8df';x.font='400 28px Outfit';x.fillText(dsh.band?'Interval 90%: '+(dsh.band.lo*100).toFixed(0)+'–'+(dsh.band.hi*100).toFixed(0)+'%':'Sampel kecil',988,1010);x.fillText(ev==null?'EV: belum ada payout':'EV per akun '+fM(ev),988,1066);x.fillStyle=MU;x.font='400 24px Outfit';x.fillText(I.avgPay>0?'Lulus impas '+pc1(I.avgFee/I.avgPay):'',988,1116);x.fillText(dsh.days+' hari · risiko '+dsh.P.risk+'%',988,1166);x.textAlign='left'}
+    foot('Estimasi dari riwayat R. Bukan jaminan');
+    cap=capTxt(rs.length?['Ringkasan statistik '+pairLabel()+' ('+perLabel()+')','Expectancy '+fR(Qn.stats(rs).exp)+' · win rate '+pc1(Qn.stats(rs).wr)+' · '+rs.length+' trade','Peluang lulus model '+pc1(Qn.dash().sim.total)]:['Ringkasan statistik'],F.pair)}
+
+  if(T==='funnel'){const A=d.accounts,I=payInfo(),cn=a=>d.canon(a.status),nf=A.filter(a=>cn(a)==='Funded').length,nx=A.filter(a=>cn(a)==='Fail').length,n2=A.filter(a=>cn(a)==='Fase 2'||cn(a)==='Funded'||I.paid.some(p=>p.account_id===a.id)).length,net=I.sum-I.fees,dn=nf+nx;
+    const fun=[['Akun dibeli',A.length],['Fase 2+',n2],['Funded',nf],['Dapat payout',I.wp]];
+    if(!A.length)ph('Belum ada akun');
+    fun.forEach((f,k)=>{const y=312+k*130;x.fillStyle='#0f1a16';rr(x,56,y,968,114,28);x.fill();x.fillStyle='#fff';x.font='600 28px Outfit';x.fillText(f[0],92,y+38);x.textAlign='right';x.fillStyle=G;x.font='800 40px Outfit';x.fillText(String(f[1]),988,y+40);x.fillStyle=MU;x.font='400 22px Outfit';x.fillText(k?(fun[k-1][1]?(f[1]/fun[k-1][1]*100).toFixed(0)+'% dari tahap sebelumnya':'-'):'100%',988,y+80);x.textAlign='left';bar(92,y+80,560,A.length?f[1]/A.length*100:0,G)});
+    tiles3(860,150,[['PASS RATE',dn?pc1(nf/dn):'-',G],['LULUS IMPAS',I.avgPay>0?pc1(I.avgFee/I.avgPay):'-'],['PAYOUT/AKUN',I.wp?money(I.avgPay):'-']]);
+    tiles3(1030,150,[['TOTAL BIAYA',money(I.fees)],['TOTAL PAYOUT',money(I.sum),G],['NET CASH',fM(net),net>=0?G:RED]]);
+    foot('Pass rate = Funded ÷ (Funded + Fail). Bukan ajakan beli/jual');
+    cap=capTxt(['Funnel akun propfirm: '+A.length+' dibeli → '+n2+' Fase 2+ → '+nf+' funded → '+I.wp+' dapat payout','Pass rate '+(dn?pc1(nf/dn):'-')+' · net cash '+fM(net)],'')}
 
   if(T==='strategi'){const rows=pick(d,'R',{pair:F.pair,per:F.per}),S=sts(rows,rOf),has=rows.length>0,m={};
     rows.forEach(t=>{const k=String(t.strategy||'-').trim()||'-';(m[k]=m[k]||[]).push(t)});
