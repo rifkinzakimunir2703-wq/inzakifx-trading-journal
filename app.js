@@ -373,7 +373,32 @@
     $('stratTable').innerHTML=[...names,'Strategi Lain'].map(k=>{const o=k==='Strategi Lain',r=I.filter(t=>o?!names.includes(t.strategy):t.strategy===k);if(o&&!r.length)return'';const s=fullStats(r,rOf);return `<tr class="clickRow" data-strat="${o?OTHER:esc(k)}"><td><b>${esc(k)}</b>${s.n<10?' <span class="tag">sampel kecil</span>':''}</td><td>${s.n}</td><td>${s.wr.toFixed(1)}%</td><td class="${pn(s.net)}">${fmtR(s.net)}</td><td>${pfT(s)}</td><td>${fmtR(s.exp)}</td><td class="negative">${fmtR(-s.dd)}</td></tr>`}).join('')+`<tr class="clickRow" data-strat="${GLOBAL}"><td><b>Total Global</b></td><td>${fs.n}</td><td>${fs.wr.toFixed(1)}%</td><td class="${pn(fs.net)}">${fmtR(fs.net)}</td><td>${pfT(fs)}</td><td>${fmtR(fs.exp)}</td><td class="negative">${fmtR(-fs.dd)}</td></tr>`;
     $('gStatsA').innerHTML=statCards(fa,money);drawChart($('equityAcc'),fa.ser,money);setText('equityAccLabel',money(fa.net));valueClass('equityAccLabel',fa.net);
     groupBox('gBySession',fs.rows,t=>t.session||'Tanpa session',rOf,fmtR);groupBox('gByDay',fs.rows,t=>DAYS[new Date(t.trade_date).getDay()],rOf,fmtR);groupBox('gByHour',fs.rows,t=>String(new Date(t.trade_date).getHours()).padStart(2,'0')+':00',rOf,fmtR);
-    renderHome(fs);
+    renderHome(fs);renderKey(fs);
+  }
+  function renderKey(fs){
+    const Q=window.INZAKI_QUANT;if(!Q||!$('gKeyKpi'))return;
+    const rs=fs.ser.map(x=>x.pl),S=Q.stats(rs),has=S.n>0,d=Q.dash(),pc=v=>(v*100).toFixed(1)+'%',pf=isFinite(S.pf)?S.pf.toFixed(2):'∞';
+    let eq=0,pk=0;rs.forEach(v=>{eq+=v;pk=Math.max(pk,eq)});const curDD=pk-eq,roll=Q.roll(rs,20);
+    const paid=payouts.filter(p=>String(p.status).toLowerCase()==='paid'),paidSum=paid.reduce((s,p)=>s+Number(p.amount||0),0),withPay=accounts.filter(a=>paidAcc(a.id)>0).length,avgPay=withPay?paidSum/withPay:0,avgFee=accounts.length?accounts.reduce((s,x)=>s+Number(x.purchase_fee||0),0)/accounts.length:0;
+    const ps=propfirmStats(),dn=ps.pass+ps.fail,actual=dn?ps.pass/dn:null,be=avgPay>0?avgFee/avgPay:null,pP=d.sim.total,ev=avgPay>0?pP*avgPay-avgFee:null;
+    const n2=accounts.filter(a=>['Fase 2','Funded'].includes(canonicalStatus(a.status))||paidAcc(a.id)>0).length;
+    const c=(l,v,sub,cl)=>`<div class="card mini"><small>${l}</small><strong class="${cl||''}">${v}</strong><small class="muted">${sub||''}</small></div>`;
+    const weak=roll!=null&&has&&roll<S.expCI[0];
+    $('gKeyKpi').innerHTML=[
+      c('Expectancy / trade',has?fmtR(S.exp):'-',has?`CI95 ${fmtR(S.expCI[0])} … ${fmtR(S.expCI[1])}`:'',has?(S.expCI[0]>0?'positive':S.exp<0?'negative':''):''),
+      c('Win rate',has?pc(S.wr):'-',has?`CI95 ${pc(S.ci[0])}–${pc(S.ci[1])} · n=${S.n}`:''),
+      c('Profit factor',has?pf:'-',has?`SQN ${S.sqn.toFixed(2)} · payoff ${S.b.toFixed(2)}x`:''),
+      c('Peluang lulus (model)',has?pc(pP):'-',d.band?`90%: ${pc(d.band.lo)}–${pc(d.band.hi)} · ${Q.defaults.risk}% risiko`:'butuh lebih banyak hari','positive'),
+      c('EV per akun (model)',ev==null?'-':money(ev),be!=null?`impas ${pc(be)} · aktual ${actual==null?'-':pc(actual)}`:'belum ada payout',ev==null?'':pn(ev)),
+      c('Drawdown R',has?fmtR(-curDD):'-',has?`maks ${fmtR(-S.dd)}`:'',curDD>0?'negative':''),
+      c('Edge 20 trade terakhir',roll==null?'-':fmtR(roll),roll==null?'butuh 20 trade':weak?'di bawah CI: edge melemah':`seluruh: ${fmtR(S.exp)}`,roll==null?'':weak?'negative':pn(roll)),
+      c('Funnel akun',`${accounts.length} → ${n2} → ${ps.pass} → ${withPay}`,'dibeli → Fase 2+ → Funded → Payout')
+    ].join('');
+    setText('gKeyNote',has?`${S.n} trade strategi${S.n<30?' · sampel kecil, baca dengan hati-hati':''}`:'Belum ada trade strategi');
+    const fl=[];if(has&&S.n<30)fl.push('Sampel < 30 trade');
+    if(paid.length!==certificates.length)fl.push(`${paid.length} payout paid vs ${certificates.length} sertifikat`);
+    const orphan=trades.filter(t=>!t.idea_id).length;if(orphan)fl.push(`${orphan} entri akun tanpa ide strategi`);
+    $('gKeyFlags').innerHTML=fl.map(x=>`<span class="tag">${esc(x)}</span>`).join('');
   }
   function renderHome(fs){
     const fees=accounts.reduce((s,x)=>s+Number(x.purchase_fee||0),0),paid=payouts.filter(p=>String(p.status).toLowerCase()==='paid').reduce((s,p)=>s+Number(p.amount||0),0),net=paid-fees,ps=propfirmStats(),dn=ps.pass+ps.fail;
