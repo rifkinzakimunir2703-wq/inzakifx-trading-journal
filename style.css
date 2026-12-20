@@ -200,3 +200,10 @@ details.more.bigMore{margin:14px 0}details.more.bigMore>summary{display:flex;ali
 .monBar i{display:block;height:100%;background:var(--green)}
 .monRem.warn .monBar i{background:#e8c779}.monRem.danger .monBar i{background:var(--red)}
 .monRem.warn b{color:#e8c779}.monRem.danger b{color:var(--red)}
+
+/* --- Hasil trade EA --- */
+.chip{display:inline-flex;align-items:center;font-size:11px;padding:2px 9px;border-radius:99px;border:1px solid var(--line2);color:var(--muted)}
+.chip.ok{color:var(--green);border-color:#1d5a47;background:#0c2a22}
+.eiChk{display:flex;align-items:center;gap:8px;font-size:14px}.eiChk input{width:auto}
+#eaTrades .tradeAct{flex-wrap:wrap;align-items:center}
+.eaLines{grid-column:1/-1;display:grid;gap:4px}.eaLine{display:flex;justify-content:space-between;align-items:center;gap:10px}

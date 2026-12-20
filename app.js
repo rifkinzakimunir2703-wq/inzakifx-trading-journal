@@ -87,7 +87,7 @@
     show('loader',true);
     try{
       if(!ownerId){renderAll();return;}
-      await Promise.all([loadTrades(),loadAccounts(),loadPayouts(),loadCertificates(),loadIdeas()]);
+      await Promise.all([loadTrades(),loadAccounts(),loadPayouts(),loadCertificates(),loadIdeas(),loadEaTrades()]);
       renderAll();
     }finally{show('loader',false)}
   }
@@ -471,7 +471,7 @@
     let rz;window.addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{const cur=document.querySelector('.page:not(.hidden)')?.id;({global:renderGlobal,strategies:renderStrategies})[cur]?.()},250)});
     $('search')?.addEventListener('input',renderJournal);$('jAcc')?.addEventListener('change',renderJournal);$('export')?.addEventListener('click',exportCSV);
     ['quickTrade','journalAdd','stratAdd'].forEach(id=>$(id)?.addEventListener('click',()=>openTrade(id==='stratAdd'?curStrat:null)));
-    $('tradeForm')?.addEventListener('submit',saveTrade);$('tStrategy')?.addEventListener('change',togglePair);
+    $('tradeForm')?.addEventListener('submit',saveTrade);$('eaImportForm')?.addEventListener('submit',saveEaImport);$('eaToggle')?.addEventListener('click',()=>{eaShowAll=!eaShowAll;renderEaTrades()});$('eiStrat')?.addEventListener('change',()=>$('eiPair').classList.toggle('hidden',$('eiStrat').value!=='Lainnya'));$('tStrategy')?.addEventListener('change',togglePair);
     ['accFirm','accPhase','accSort'].forEach(id=>$(id)?.addEventListener('change',renderAccounts));
     $('addAccount')?.addEventListener('click',()=>{editingAccount=null;$('accountForm').reset();$('aStart').value=dayKey(new Date());show('accountModal',true)});$('accountForm')?.addEventListener('submit',saveAccount);
     $('addPayout')?.addEventListener('click',()=>{fillAccountSelects();$('payoutForm').reset();show('payoutModal',true)});$('payoutForm')?.addEventListener('submit',savePayout);
@@ -485,6 +485,7 @@
       if(x=g('[data-edit-account]'))editAccount(x.dataset.editAccount);if(x=g('[data-delete-account]'))removeAccount(x.dataset.deleteAccount);if(x=g('[data-delete-cert]'))deleteCertificate(x.dataset.deleteCert);
       if(x=g('.certThumb img')){$('lbImg').src=x.src;show('lightbox',true)}
       if(x=g('[data-adv]'))advanceAccount(x.dataset.adv);if(x=g('[data-fail]'))failAccount(x.dataset.fail);if(x=g('[data-react]'))reactivateAccount(x.dataset.react);if(x=g('[data-bal]'))setBalance(x.dataset.bal);
+      if(x=g('[data-ea-j]'))openEaImport(x.dataset.eaJ.split(','),'j');if(x=g('[data-ea-s]'))openEaImport(x.dataset.eaS.split(','),'s');if(x=g('[data-ea-x]'))dismissEaTrade(x.dataset.eaX.split(','));
       if(x=g('[data-pay-acc]')){fillAccountSelects();$('payoutForm').reset();$('pAccount').value=x.dataset.payAcc;show('payoutModal',true)}
       if(x=g('[data-cert-acc]')){fillAccountSelects();$('certForm').reset();$('cDate').value=dayKey(new Date());msg('certMsg','');$('cAccount').value=x.dataset.certAcc;show('certModal',true)}
       if(x=g('[data-acc-view]')){accView=x.dataset.accView;renderAccounts()}
@@ -517,7 +518,77 @@
       return `<tr class="${riskCls(c.risk)}"><td><b>${esc(a.firm)}</b> <span class="muted">#${esc(a.account_name)}</span><small class="monAge muted">${money(c.size)} · ${esc(canonicalStatus(a.status))}${a.mt5_account?' · '+esc(disp(a.mt5_account)):''}</small></td><td>${badge}</td><td>${money(c.bal)}</td><td>${c.lv?money(c.eq):'-'}</td><td class="${pn(c.fl)}">${c.lv?money(c.fl):'-'}</td><td class="${pn(c.dPL)}">${money(c.dPL)}</td><td>${rem(c.dlLim,c.dlUsed,c.dlP)}</td><td>${rem(c.mdLim,c.mdUsed,c.mdP)}</td><td>${c.lv?Number(a.live_positions||0):'-'}</td></tr>`;
     }).join('')||'<tr><td colspan="9" class="muted center">Belum ada akun berjalan.</td></tr>';
     setText('monClock','Diperbarui '+new Date().toLocaleTimeString('id-ID'));
+    renderEaTrades();
   }
+  // --- Hasil trade terbaru dari EA: dikelompokkan lintas akun (setup sama) -> jurnal akun / strategi ---
+  // Pemetaan magic number -> nama strategi (opsional). Contoh: {1001:'BFVG XAUUSD',2002:'BFVG NASDAQ'}
+  const MAGIC_MAP={};
+  let eaTrades=[],eaErr='',eaShowAll=false,eiIds=[];
+  async function loadEaTrades(){
+    eaTrades=[];eaErr='';if(!user||!sb)return;
+    const {data,error}=await sb.from('ea_trades').select('*').eq('user_id',user.id).order('close_time',{ascending:false}).limit(80);
+    if(error){eaErr=/relation|schema cache|does not exist/i.test(error.message)?'Tabel ea_trades belum ada. Jalankan supabase_ea_trades.sql di Supabase SQL Editor.':error.message;return}
+    eaTrades=data||[];
+  }
+  const normSym=s=>{s=String(s||'').toUpperCase();return s.includes('XAU')?'XAUUSD':/^(NAS|USTEC|US100|NQ)/.test(s)?'NASDAQ':s.replace(/[^A-Z]/g,'').slice(0,6)};
+  const guessStrat=t=>{const m=MAGIC_MAP[String(t.magic)];if(m)return m;const n=normSym(t.symbol);return n==='XAUUSD'?'BFVG XAUUSD':n==='NASDAQ'?'BFVG NASDAQ':n==='EURUSD'?'Break Asian EURUSD':'Lainnya'};
+  const sessionOf=iso=>{const h=new Date(iso).getUTCHours();return h>=12&&h<21?'New York':h>=7&&h<12?'London':'Asia'};
+  const refOf=items=>items.slice().sort((x,y)=>(Number(y.risk)||0)-(Number(x.risk)||0))[0];
+  // Trade dengan simbol & arah sama, dibuka dalam selisih 5 menit di akun berbeda = satu setup.
+  function groupEa(list){
+    const gs=[];[...list].sort((x,y)=>new Date(x.open_time)-new Date(y.open_time)).forEach(t=>{
+      const k=normSym(t.symbol),ts=new Date(t.open_time).getTime();
+      const g=gs.find(g=>g.k===k&&g.side===t.side&&Math.abs(ts-g.ts)<=300000&&!g.items.some(i=>i.mt5_account===t.mt5_account));
+      if(g)g.items.push(t);else gs.push({k,side:t.side,ts,items:[t]});
+    });
+    return gs.sort((x,y)=>y.ts-x.ts);
+  }
+  function renderEaTrades(){
+    show('eaTradesPanel',!!user);const box=$('eaTrades');if(!box||!user)return;
+    setText('eaToggle',eaShowAll?'Sembunyikan yang selesai':'Tampilkan semua');
+    if(eaErr){box.innerHTML=`<p class="muted">${esc(eaErr)}</p>`;return}
+    const fmt=iso=>new Date(iso).toLocaleString('id-ID',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+    const gs=groupEa(eaTrades.filter(t=>!t.dismissed)).filter(g=>eaShowAll||g.items.some(t=>!(t.imported_journal&&t.imported_strategy)));
+    box.innerHTML=gs.map(g=>{
+      const it=g.items,ids=esc(it.map(t=>t.id).join(',')),tot=it.reduce((s,t)=>s+(Number(t.pl)||0),0),ref=refOf(it),rk=Number(ref.risk)||0;
+      const rr=rk>0?(Number(ref.pl)/rk>0?'+':'')+(Number(ref.pl)/rk).toFixed(2)+'R':'R -',allJ=it.every(t=>t.imported_journal),hasS=it.some(t=>t.imported_strategy);
+      const rows=it.map(t=>{const a=findLinkedAccount(t.mt5_account);return `<small class="eaLine"><span>${esc(a?a.firm+' #'+a.account_name:'Login '+t.mt5_account)} · ${Number(t.volume)||0} lot · risk ${money(Number(t.risk)||0)}</span><span><b class="${pn(Number(t.pl))}">${money(t.pl)}</b> <span class="chip ${t.imported_journal?'ok':''}">Jurnal${t.imported_journal?' ✓':''}</span></span></small>`}).join('');
+      return `<div class="trade"><div><b>${esc(ref.symbol)} ${esc(g.side)}</b> <span class="muted">${it.length>1?it.length+' akun · ':''}${fmt(ref.open_time)}</span></div><b class="${pn(tot)}">${money(tot)}</b><div class="eaLines">${rows}</div><div class="tradeAct" style="justify-content:flex-start"><span class="chip ${hasS?'ok':''}">Strategi${hasS?' ✓':''}</span><span class="muted">${rr}</span>${allJ?'':`<button class="primary" data-ea-j="${ids}" type="button">Ke Jurnal${it.length>1?' (semua)':''}</button>`}${hasS?'':`<button class="secondary" data-ea-s="${ids}" type="button">Ke Strategi</button>`}<button class="secondary" data-ea-x="${ids}" type="button">Abaikan</button></div></div>`}).join('')||'<p class="muted">Belum ada hasil trade baru dari EA.</p>';
+  }
+  const eiStratName=()=>{const v=$('eiStrat').value,p=String($('eiPair').value||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');return v==='Lainnya'&&p?'Lainnya '+p:v};
+  function openEaImport(ids,mode){
+    const items=eaTrades.filter(t=>ids.includes(t.id));if(!items.length)return;eiIds=ids;$('eaImportForm').reset();
+    const ref=refOf(items),rk=Number(ref.risk)||0,hasS=items.some(t=>t.imported_strategy),allJ=items.every(t=>t.imported_journal),opts=[...STRATS.map(s=>s.k),'Lainnya'];
+    $('eiStrat').innerHTML=opts.map(k=>`<option>${esc(k)}</option>`).join('');const gs=guessStrat(ref);$('eiStrat').value=opts.includes(gs)?gs:'Lainnya';
+    $('eiPair').value=String(ref.symbol||'');$('eiPair').classList.toggle('hidden',$('eiStrat').value!=='Lainnya');
+    $('eiR').value=rk>0?(Number(ref.pl)/rk).toFixed(2):'';$('eiSession').value=sessionOf(ref.open_time);
+    $('eiJournal').checked=mode==='j'&&!allJ;$('eiJournal').disabled=allJ;$('eiStrategy').checked=mode==='s'&&!hasS;$('eiStrategy').disabled=hasS;
+    setText('eiInfo',`${ref.symbol} ${ref.side} · ${items.length} akun · total ${money(items.reduce((s,t)=>s+(Number(t.pl)||0),0))} · `+(rk>0?'R dari akun dengan risk terbesar':'risk 0 (tanpa SL), isi R manual')+(items.length>1?'. Strategi dicatat 1x untuk semua akun.':''));
+    msg('eiMsg','');show('eaImportModal',true);
+  }
+  async function saveEaImport(e){
+    e.preventDefault();const items=eaTrades.filter(t=>eiIds.includes(t.id));if(!items.length||!user)return msg('eiMsg','Login admin diperlukan.');
+    const ref=refOf(items),groupIdea=(items.find(t=>t.strategy_idea_id)||{}).strategy_idea_id||null;
+    const doS=$('eiStrategy').checked&&!groupIdea,jItems=$('eiJournal').checked?items.filter(t=>!t.imported_journal):[];
+    if(!doS&&!jItems.length)return msg('eiMsg','Pilih minimal satu tujuan.');
+    const missing=jItems.filter(t=>!findLinkedAccount(t.mt5_account));
+    if(missing.length)return msg('eiMsg','Login MT5 '+[...new Set(missing.map(t=>t.mt5_account))].join(', ')+' belum ada di menu Akun.');
+    const r=parseFloat($('eiR').value);if(doS&&!Number.isFinite(r))return msg('eiMsg','Isi hasil dalam R untuk jurnal strategi.');
+    const strat=eiStratName(),session=$('eiSession').value.trim(),tf=$('eiTF').value.trim(),notes=$('eiNotes').value.trim();
+    msg('eiMsg','Menyimpan...');let ideaId=groupIdea;
+    if(doS){const {data,error}=await sb.from('strategy_trades').insert({user_id:user.id,trade_date:ref.open_time,strategy:strat,side:ref.side,session,timeframe:tf,notes,r_result:r}).select('id').single();if(error)return msg('eiMsg',error.message);ideaId=data.id}
+    let ins=[];
+    if(jItems.length){const {data,error}=await sb.from('trades').insert(jItems.map(t=>({user_id:user.id,account_id:findLinkedAccount(t.mt5_account).id,trade_date:t.close_time,symbol:t.symbol,side:t.side,entry:Number(t.entry_price)||0,exit:Number(t.exit_price)||0,risk:Number(t.risk)||0,pl:Number(t.pl)||0,strategy:strat,timeframe:tf,session,notes,idea_id:ideaId}))).select('id');
+      if(error){if(doS)await sb.from('strategy_trades').delete().eq('id',ideaId).eq('user_id',user.id);return msg('eiMsg',error.message)}ins=data||[]}
+    const upd=[];
+    items.forEach(t=>{const p={},ji=jItems.indexOf(t);if(ji>=0&&ins[ji]){p.imported_journal=true;p.journal_trade_id=String(ins[ji].id)}
+      if(ideaId&&!t.imported_strategy){p.imported_strategy=true;p.strategy_idea_id=String(ideaId)}
+      if(Object.keys(p).length)upd.push(sb.from('ea_trades').update(p).eq('id',t.id).eq('user_id',user.id))});
+    if(doS)items.filter(t=>t.imported_journal&&t.journal_trade_id).forEach(t=>upd.push(sb.from('trades').update({idea_id:ideaId}).eq('id',t.journal_trade_id).eq('user_id',user.id)));
+    const bad=(await Promise.all(upd)).find(x=>x.error);if(bad)return msg('eiMsg','Masuk ke jurnal, tapi gagal menandai sebagian trade: '+bad.error.message);
+    show('eaImportModal',false);await loadAll(true);
+  }
+  async function dismissEaTrade(ids){if(!user||!confirm('Sembunyikan '+ids.length+' trade ini dari daftar? (tidak masuk jurnal)'))return;const {error}=await sb.from('ea_trades').update({dismissed:true}).in('id',ids).eq('user_id',user.id);if(error)alert(error.message);else{await loadEaTrades();renderEaTrades()}}
   // --- Auto-refresh data live dari EA monitor (view-only, hanya baca) ---
   let liveBusy=false;
   async function refreshLive(){
@@ -527,8 +598,8 @@
     if(!['global','accounts','monitor'].includes(cur))return;
     liveBusy=true;
     try{
-      await loadAccounts();
-      if(!accounts.some(hasLive))return;
+      await loadAccounts();if(cur==='monitor'&&user)await loadEaTrades();
+      if(cur!=='monitor'&&!accounts.some(hasLive))return;
       const open=[...document.querySelectorAll('details.more[open]')].map(d=>d.dataset.did);
       ({global:renderGlobal,accounts:renderAccounts,monitor:renderMonitor})[cur]?.();
       open.forEach(i=>document.querySelector(`details.more[data-did="${CSS.escape(i)}"]`)?.setAttribute('open',''));
