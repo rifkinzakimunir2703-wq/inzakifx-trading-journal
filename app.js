@@ -29,7 +29,7 @@
     if(cfg()){ window.__INZAKI_SUPABASE__={url:getUrl(),key:key()}; return window.supabase.createClient(getUrl(),key()); }
     return null;
   }
-  let sb=null, ownerId=null, ideas=[], trades=[], accounts=[], payouts=[], certificates=[], editingAccount=null;
+  let sb=null, ownerId=null, ideas=[], trades=[], accounts=[], payouts=[], certificates=[], editingAccount=null, publicOwnerErr=null, loadErrs=[];
   const CERT_BUCKET='certificates';
   function show(id,on=true){ const el=$(id); if(el) el.classList.toggle('hidden',!on); }
   function msg(id,text){ if($(id)) $(id).textContent=text||''; }
@@ -40,7 +40,7 @@
   async function init(){
     bindUI();
     sb=await connectSupabase();
-    if(!sb){ fail('Supabase belum terhubung. Periksa config.js, koneksi internet, serta tabel/RLS di Supabase (lihat console).'); return; }
+    if(!sb){ console.error('Supabase belum terhubung. Periksa config.js, koneksi internet, serta tabel/RLS di Supabase.');fail('Portal belum terhubung ke database. Coba muat ulang halaman.'); return; }
     try{
       const {data,error}=await sb.auth.getSession();
       if(error) throw error;
@@ -65,47 +65,48 @@
       await resolvePublicOwner();
       await loadAll(false);
       openPage('global');
-      setStatus(ownerId?'View Only — data publik aktif.':'View Only belum dikonfigurasi: portal_public_owner belum memiliki owner.');
+      const empty=!ideas.length&&!trades.length&&!accounts.length&&!payouts.length;
+      if(!ownerId)console.error('View Only: portal_public_owner',publicOwnerErr||'tidak ada baris owner');
+      setStatus(!ownerId?'View Only belum aktif: owner publik belum diatur atau belum bisa dibaca (lihat console).':loadErrs.length?'Sebagian data publik tidak bisa dimuat ('+[...new Set(loadErrs)].join(', ')+'). Periksa policy SELECT untuk anon.':empty?'View Only aktif, tetapi data kosong. Periksa policy SELECT untuk anon atau isi jurnal.':'View Only — data publik aktif.');
     }
     updateAdminUI();
   }
 
   async function resolvePublicOwner(){
-    ownerId=null;
+    ownerId=null;publicOwnerErr=null;
     try{
       const {data,error}=await sb.from('portal_public_owner').select('owner_id').eq('id',true).maybeSingle();
       if(error) throw error;
       ownerId=data?.owner_id||null;
-    }catch(e){ console.warn(e); }
+    }catch(e){ publicOwnerErr=e; console.warn(e); }
+    if(!ownerId&&window.INZAKI_PUBLIC_OWNER_ID)ownerId=String(window.INZAKI_PUBLIC_OWNER_ID);
   }
 
   async function loadAll(isAdmin){
-    ideas=[];trades=[];accounts=[];payouts=[];certificates=[];
+    ideas=[];trades=[];accounts=[];payouts=[];certificates=[];loadErrs=[];
     show('loader',true);
     try{
       if(!ownerId){renderAll();return;}
       await Promise.all([loadTrades(),loadAccounts(),loadPayouts(),loadCertificates(),loadIdeas()]);
       renderAll();
-      if(isAdmin) await loadPropSilently();
     }finally{show('loader',false)}
   }
   async function loadCertificates(){
     const {data,error}=await sb.from('payout_certificates').select('*').eq('user_id',ownerId).order('cert_date',{ascending:false});
-    if(error){console.warn('certificates',error);certificates=[];if(user)setStatus('Gagal memuat sertifikat: '+error.message);return} certificates=data||[];
+    if(error){loadErrs.push('payout_certificates');console.warn('certificates',error);certificates=[];if(user)setStatus('Gagal memuat sertifikat: '+error.message);return} certificates=data||[];
   }
   async function loadTrades(){
     const {data,error}=await sb.from('trades').select('*').eq('user_id',ownerId).order('trade_date',{ascending:true});
-    if(error){fail('Gagal membaca trades: '+error.message);return} trades=data||[];
+    if(error){loadErrs.push('trades');console.error('trades',error);fail(user?'Gagal membaca trades: '+error.message:'Data portal belum bisa dimuat. Coba muat ulang halaman.');return} trades=data||[];
   }
   async function loadAccounts(){
     const {data,error}=await sb.from('prop_accounts').select('*').eq('user_id',ownerId).order('created_at',{ascending:false});
-    if(error){console.warn('accounts',error);return} accounts=data||[];
+    if(error){loadErrs.push('prop_accounts');console.warn('accounts',error);return} accounts=data||[];
   }
   async function loadPayouts(){
     const {data,error}=await sb.from('payouts').select('*').eq('user_id',ownerId).order('payout_date',{ascending:false});
-    if(error){console.warn('payouts',error);return} payouts=data||[];
+    if(error){loadErrs.push('payouts');console.warn('payouts',error);return} payouts=data||[];
   }
-  async function loadPropSilently(){ /* optional legacy profiles data; no dashboard dependency */ }
 
   function updateHeader(){show('loginOpen',!user);show('logout',!!user)}
   function updateAdminUI(){document.querySelectorAll('.adminOnly').forEach(e=>e.classList.toggle('hidden',!user));}
@@ -128,8 +129,7 @@
   }
   function renderPropfirmStats(){
     const s=propfirmStats();
-    setText('gpTotal',s.total);setText('gpActive',s.active);setText('gpPass',s.pass);setText('gpFail',s.fail);
-    setText('paTotal',s.total);setText('paActive',s.active);setText('paPass',s.pass);setText('paFail',s.fail);
+    setText('gpTotal',s.total);setText('gpPass',s.pass);setText('gpFail',s.fail);
   }
   async function setAccountStatus(id,status){
     if(!user||!id)return;
@@ -137,11 +137,6 @@
     if(error){alert(error.message);return}
     await loadAccounts();
     renderAll();
-  }
-  function registerEaAsAccount(mt5){
-    editingAccount=null;$('accountForm').reset();
-    $('aMt5').value=mt5||'';$('aStatus').value='Fase 1';
-    msg('accountMsg','');show('accountModal',true);
   }
   function stats(rows){
     const vals=rows.map(t=>Number(t.pl)||0), wins=vals.filter(v=>v>0), losses=vals.filter(v=>v<0), gp=wins.reduce((a,v)=>a+v,0), gl=Math.abs(losses.reduce((a,v)=>a+v,0));
@@ -282,7 +277,7 @@
     const tk=dayKey(new Date()),dayPL=trades.filter(t=>t.account_id===a.id&&dayKey(t.trade_date)===tk).reduce((x,t)=>x+Number(t.pl||0),0);
     const startEq=bal-dayPL,base=startEq>0?startEq:size,dlLim=base*Number(a.daily_loss_pct||0)/100,mdLim=size*Number(a.max_dd_pct||0)/100,dlUsed=Math.max(0,-dayPL),mdUsed=Math.max(0,size-bal),pct=size>0?prof/size*100:0;
     const obj=(t,used,lim,col,ex)=>`<div class="obj"><div class="row"><b>${t}</b><span class="muted">Sisa ${money(Math.max(0,lim-used))}</span></div><div class="muted">${money(used)} dari batas ${money(lim)}${ex||''}</div><div class="bar"><i style="width:${lim>0?Math.min(100,used/lim*100):0}%;background:${used>=lim&&lim>0?'#f0766b':col}"></i></div></div>`;
-    return `<article class="panel accountCard"><div class="accountTop"><div><h2>${esc(a.firm)} <span class="muted">#${esc(a.account_name)}</span></h2><small>${money(size)} · ${esc(st)}${a.mt5_account?' · '+esc(a.mt5_account):''}</small></div><span class="status ${accountCategory(a.status)}">${esc(st)}</span></div><div class="kv2"><div><small>Balance${manual?' (manual)':''}</small><b>${money(bal)}</b></div><div><small>Profit target (${Number(a.target_pct||0)}%)</small><b>${prog.toFixed(0)}%</b></div><div><small>P&amp;L</small><b class="${pn(prof)}">${money(prof)}</b></div><div><small>Profit %</small><b class="${pn(pct)}">${pct.toFixed(1)}%</b></div></div>${stepper}<div class="objs">${obj('Max daily loss',dlUsed,dlLim,'#cfd8d3',` · equity awal hari ${money(base)}`)}${obj('Max loss',mdUsed,mdLim,'#cfd8d3')}<div class="obj"><div class="row"><b>Profit target</b><span class="muted">Progress ${prog.toFixed(0)}%</span></div><div class="muted">${money(Math.max(0,prof))} dari ${money(tgt)}</div><div class="bar"><i style="width:${prog}%;background:#16D99A"></i></div></div></div><details class="more"><summary>Detail keuangan</summary><div class="metricGrid"><div><small>Size</small><b>${money(size)}</b></div><div><small>Fee</small><b class="negative">${money(-fee)}</b></div><div><small>Payout</small><b class="positive">${money(paid)}</b></div><div><small>Net Cash</small><b class="${pn(net)}">${money(net)}</b></div><div><small>Trade</small><b>${s.n} · ${s.wr.toFixed(0)}% WR</b></div><div><small>Max DD</small><b>${Number(a.max_dd_pct||0)}%</b></div></div></details><div class="tradeAct" style="justify-content:flex-start"><button class="secondary" data-jacc="${id}">Jurnal akun</button></div><div class="accountActions adminOnly">${user?`${acts}<button class="secondary" data-edit-account="${id}">Edit</button><button class="secondary" data-delete-account="${id}">Hapus</button>`:''}</div></article>`;
+    return `<article class="panel accountCard"><div class="accountTop"><div><h2>${esc(a.firm)} <span class="muted">#${esc(a.account_name)}</span></h2><small>${money(size)} · ${esc(st)}${a.mt5_account?' · '+esc(disp(a.mt5_account)):''}</small></div><span class="status ${accountCategory(a.status)}">${esc(st)}</span></div><div class="kv2"><div><small>Balance${manual?' (manual)':''}</small><b>${money(bal)}</b></div><div><small>Profit target (${Number(a.target_pct||0)}%)</small><b>${prog.toFixed(0)}%</b></div><div><small>P&amp;L</small><b class="${pn(prof)}">${money(prof)}</b></div><div><small>Profit %</small><b class="${pn(pct)}">${pct.toFixed(1)}%</b></div></div>${stepper}<div class="objs">${obj('Max daily loss',dlUsed,dlLim,'#cfd8d3',` · equity awal hari ${money(base)}`)}${obj('Max loss',mdUsed,mdLim,'#cfd8d3')}<div class="obj"><div class="row"><b>Profit target</b><span class="muted">Progress ${prog.toFixed(0)}%</span></div><div class="muted">${money(Math.max(0,prof))} dari ${money(tgt)}</div><div class="bar"><i style="width:${prog}%;background:#16D99A"></i></div></div></div><details class="more"><summary>Detail keuangan</summary><div class="metricGrid"><div><small>Size</small><b>${money(size)}</b></div><div><small>Fee</small><b class="negative">${money(-fee)}</b></div><div><small>Payout</small><b class="positive">${money(paid)}</b></div><div><small>Net Cash</small><b class="${pn(net)}">${money(net)}</b></div><div><small>Trade</small><b>${s.n} · ${s.wr.toFixed(0)}% WR</b></div><div><small>Max DD</small><b>${Number(a.max_dd_pct||0)}%</b></div></div></details><div class="tradeAct" style="justify-content:flex-start"><button class="secondary" data-jacc="${id}">Jurnal akun</button></div><div class="accountActions adminOnly">${user?`${acts}<button class="secondary" data-edit-account="${id}">Edit</button><button class="secondary" data-delete-account="${id}">Hapus</button>`:''}</div></article>`;
   }
   function renderAccounts(){
     renderPropfirmStats();
@@ -318,7 +313,7 @@
   async function editAccount(id){const a=accounts.find(x=>x.id===id);if(!a)return;editingAccount=id;$('aFirm').value=a.firm||'';$('aName').value=a.account_name||'';$('aMt5').value=a.mt5_account||'';$('aSize').value=a.account_size??'';$('aFee').value=a.purchase_fee??0;$('aStatus').value=canonicalStatus(a.status);$('aBal').value=a.current_balance??'';$('aTarget').value=a.target_pct??6;$('aDD').value=a.max_dd_pct??4;$('aDaily').value=a.daily_loss_pct??2;$('aCons').value=a.consistency_pct??20;$('aStart').value=a.start_date||'';$('aNotes').value=a.notes||'';show('accountModal',true)}
   async function removeAccount(id){if(!confirm('Hapus akun ini? Data trade tidak ikut dihapus.'))return;const {error}=await sb.from('prop_accounts').delete().eq('id',id).eq('user_id',user.id);if(error)alert(error.message);else await loadAll(true)}
 
-  function exportCSV(){const headers=['trade_date','symbol','side','entry','exit','risk','pl','strategy','timeframe','session','notes'];const rows=trades.map(t=>headers.map(h=>`"${String(t[h]??'').replaceAll('"','""')}"`).join(','));const blob=new Blob([[headers.join(','),...rows].join('\n')],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='inzakitrade-journal.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500)}
+  function exportCSV(){const headers=['trade_date','symbol','side','entry','exit','risk','pl','strategy','timeframe','session','notes'];const numCols=['entry','exit','risk','pl'],cell=(h,v)=>{let s=String(v??'');if(!numCols.includes(h)&&/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'};const rows=trades.map(t=>headers.map(h=>cell(h,t[h])).join(','));const blob=new Blob(['\ufeff'+[headers.join(','),...rows].join('\n')],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='inzakitrade-journal.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500)}
 
 
   const STRATS=[{k:'BFVG XAUUSD',sym:'XAUUSD'},{k:'BFVG NASDAQ',sym:'NAS100'},{k:'Break Asian EURUSD',sym:'EURUSD'}];
@@ -332,7 +327,7 @@
   const rOf=t=>Number(t.r_result)||0,plOf=t=>Number(t.pl)||0;
   async function loadIdeas(){
     const {data,error}=await sb.from('strategy_trades').select('*').eq('user_id',ownerId).order('trade_date',{ascending:true});
-    if(error){ideas=[];console.warn(error);setStatus('Jurnal strategi belum siap: jalankan supabase_setup.sql di Supabase. ('+error.message+')');return}
+    if(error){ideas=[];loadErrs.push('strategy_trades');console.warn(error);setStatus(user?'Jurnal strategi belum siap: jalankan supabase_setup.sql di Supabase. ('+error.message+')':'Jurnal strategi belum tersedia.');return}
     ideas=data||[];
   }
   function fullStats(rows,get){
@@ -438,7 +433,7 @@
     if(picks.some(p=>!Number.isFinite(p.pl)))return msg('tradeMsg','Isi P/L $ (atau Risk $ + hasil R) untuk tiap akun yang dicentang.');
     msg('tradeMsg','Menyimpan...');let ideaId=null;
     if(makeIdea){const {data,error}=await sb.from('strategy_trades').insert({...base,user_id:user.id,r_result:r}).select('id').single();if(error)return msg('tradeMsg',error.message);ideaId=data.id}
-    if(picks.length){const sym=(STRATS.find(x=>x.k===base.strategy)||{}).sym||pairIn();const {error}=await sb.from('trades').insert(picks.map(p=>({user_id:user.id,account_id:p.id,trade_date:base.trade_date,symbol:sym,side:base.side,entry:0,exit:0,risk:p.risk,pl:p.pl,strategy:base.strategy,timeframe:base.timeframe,session:base.session,notes:base.notes,idea_id:ideaId})));if(error)return msg('tradeMsg',error.message+' — pastikan supabase_setup.sql sudah dijalankan.')}
+    if(picks.length){const sym=(STRATS.find(x=>x.k===base.strategy)||{}).sym||pairIn();const {error}=await sb.from('trades').insert(picks.map(p=>({user_id:user.id,account_id:p.id,trade_date:base.trade_date,symbol:sym,side:base.side,entry:0,exit:0,risk:p.risk,pl:p.pl,strategy:base.strategy,timeframe:base.timeframe,session:base.session,notes:base.notes,idea_id:ideaId})));if(error){if(ideaId)await sb.from('strategy_trades').delete().eq('id',ideaId).eq('user_id',user.id);return msg('tradeMsg',error.message+' — ide strategi dibatalkan, tidak ada yang tersimpan. Pastikan supabase_setup.sql sudah dijalankan.')}}
     $('tradeForm').reset();show('tradeModal',false);await loadAll(true);
   }
   async function editAcc(id){const t=trades.find(x=>x.id===id);if(!t||!user)return;const v=prompt('Ubah P/L $ entri ini:',t.pl);if(v===null)return;const n=Number(v);if(v.trim()===''||!Number.isFinite(n))return alert('Angka tidak valid');const {error}=await sb.from('trades').update({pl:n}).eq('id',id).eq('user_id',user.id);if(error)alert(error.message);else await loadAll(true)}
@@ -452,7 +447,7 @@
     document.querySelectorAll('#nav .navBtn').forEach(b=>b.addEventListener('click',()=>openPage(b.dataset.page)));
     $('lightbox')?.addEventListener('click',()=>show('lightbox',false));
     document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.modal:not(.hidden)').forEach(m=>m.classList.add('hidden'))});
-    let rz;window.addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{renderGlobal();renderStrategies();renderJournal()},250)});
+    let rz;window.addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{const cur=document.querySelector('.page:not(.hidden)')?.id;({global:renderGlobal,strategies:renderStrategies})[cur]?.()},250)});
     $('search')?.addEventListener('input',renderJournal);$('jAcc')?.addEventListener('change',renderJournal);$('export')?.addEventListener('click',exportCSV);
     ['quickTrade','journalAdd','stratAdd'].forEach(id=>$(id)?.addEventListener('click',()=>openTrade(id==='stratAdd'?curStrat:null)));
     $('tradeForm')?.addEventListener('submit',saveTrade);$('tStrategy')?.addEventListener('change',togglePair);
