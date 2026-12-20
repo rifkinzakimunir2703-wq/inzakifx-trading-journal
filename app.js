@@ -424,12 +424,12 @@
     else buildCal('calendarGrid','monthTitle','monthSum',cals.cal,id?trades.filter(t=>t.account_id===id):trades,plOf,money);
   }
   function renderStratCal(){buildCal('stratCal','scTitle','scSum',cals.strat,ideas.filter(t=>t.strategy===curStrat),rOf,fmtR)}
-  function renderAll(){renderGlobal();renderStrategies();renderJournal();renderAccounts();renderPropfirm();renderCalendar();fillAccountSelects();}
+  function renderAll(){renderGlobal();renderStrategies();renderJournal();renderAccounts();renderMonitor();renderPropfirm();renderCalendar();fillAccountSelects();}
   function openPage(id){
     document.querySelectorAll('.page').forEach(p=>p.classList.add('hidden'));
     document.querySelectorAll('#nav .navBtn').forEach(b=>b.classList.toggle('active',b.dataset.page===id));
     $(id)?.classList.remove('hidden');
-    ({global:renderGlobal,strategies:renderStrategies,journal:renderJournal,accounts:renderAccounts,propfirm:renderPropfirm,calendar:renderCalendar,analytics:()=>window.INZAKI_ANALYTICS&&window.INZAKI_ANALYTICS.render(),content:()=>window.INZAKI_CONTENT&&window.INZAKI_CONTENT.render()})[id]?.();
+    ({global:renderGlobal,strategies:renderStrategies,journal:renderJournal,accounts:renderAccounts,monitor:renderMonitor,propfirm:renderPropfirm,calendar:renderCalendar,analytics:()=>window.INZAKI_ANALYTICS&&window.INZAKI_ANALYTICS.render(),content:()=>window.INZAKI_CONTENT&&window.INZAKI_CONTENT.render()})[id]?.();
     window.scrollTo({top:0,behavior:'smooth'});
   }
   const accRowsHTML=l=>l.map(a=>`<label class="accRow"><input type="checkbox" data-acc="${esc(a.id)}"><span>${esc(a.firm)} — ${esc(a.account_name)}</span><input type="number" step="any" data-risk placeholder="Risk $"><input type="number" step="any" data-pl placeholder="P/L $ (auto R×risk)"></label>`).join('')||'<p class="muted">Belum ada akun berjalan. Catat ke jurnal strategi saja, atau tambah akun dulu.</p>';
@@ -493,23 +493,48 @@
       if(x=g('[data-strat]')){curStrat=x.dataset.strat;openPage('strategies')}
       if(x=g('[data-go]'))openPage(x.dataset.go)});
   }
+  // --- Halaman Pantau: ringkasan live semua akun berjalan ---
+  function liveCalc(a){
+    const size=Number(a.account_size||0),bal=balOf(a),lv=hasLive(a),eq=lv?Number(a.live_equity):bal,fl=lv?eq-bal:0;
+    const tk=dayKey(new Date()),dayPL=trades.filter(t=>t.account_id===a.id&&dayKey(t.trade_date)===tk).reduce((x,t)=>x+Number(t.pl||0),0);
+    const dsE=(lv&&a.live_day_start_equity!=null)?Number(a.live_day_start_equity):null,dPL=dsE!=null?eq-dsE:dayPL;
+    const startEq=dsE!=null?dsE:bal-dayPL,base=startEq>0?startEq:size;
+    const dlLim=base*Number(a.daily_loss_pct||0)/100,mdLim=size*Number(a.max_dd_pct||0)/100;
+    const dlUsed=Math.max(0,-dPL),mdUsed=Math.max(0,size-(lv?Math.min(eq,bal):bal));
+    const dlP=dlLim>0?dlUsed/dlLim*100:0,mdP=mdLim>0?mdUsed/mdLim*100:0;
+    return{size,bal,lv,eq,fl,dPL,dlLim,mdLim,dlUsed,mdUsed,dlP,mdP,risk:Math.max(dlP,mdP)};
+  }
+  const riskCls=p=>p>=100?'danger':p>=70?'warn':'';
+  function renderMonitor(){
+    if(!$('monRows'))return;
+    const list=accounts.filter(a=>!isArch(a)).map(a=>({a,c:liveCalc(a)})).sort((x,y)=>(y.c.lv-x.c.lv)||(y.c.risk-x.c.risk));
+    const on=list.filter(x=>liveFresh(x.a)).length,withLive=list.filter(x=>x.c.lv);
+    const tEq=withLive.reduce((s,x)=>s+x.c.eq,0),tFl=withLive.reduce((s,x)=>s+x.c.fl,0),tD=withLive.reduce((s,x)=>s+x.c.dPL,0),near=list.filter(x=>x.c.lv&&x.c.risk>=70).length;
+    $('monStats').innerHTML=[['Akun berjalan',list.length,''],['LIVE / total',`${on} / ${list.length}`,on===list.length&&list.length?'positive':on?'':'negative'],['Total equity',money(tEq),''],['Floating',money(tFl),pn(tFl)],['P/L hari ini',money(tD),pn(tD)],['Dekat batas (≥70%)',near,near?'negative':'']].map(([l,v,c])=>`<div class="card mini"><small>${l}</small><strong class="${c}">${v}</strong></div>`).join('');
+    const rem=(lim,used,p)=>lim>0?`<div class="monRem ${riskCls(p)}"><b>${money(Math.max(0,lim-used))}</b><span class="monBar"><i style="width:${Math.min(100,p)}%"></i></span><small>${p.toFixed(0)}% terpakai</small></div>`:'<span class="muted">-</span>';
+    $('monRows').innerHTML=list.map(({a,c})=>{
+      const fr=liveFresh(a),badge=c.lv?`<span class="liveBadge ${fr?'on':'off'}"><i></i>${fr?'LIVE':'OFFLINE'}</span><small class="muted monAge">${ageText(liveAge(a))}</small>`:'<span class="liveBadge off"><i></i>BELUM TERHUBUNG</span>';
+      return `<tr class="${riskCls(c.risk)}"><td><b>${esc(a.firm)}</b> <span class="muted">#${esc(a.account_name)}</span><small class="monAge muted">${money(c.size)} · ${esc(canonicalStatus(a.status))}${a.mt5_account?' · '+esc(disp(a.mt5_account)):''}</small></td><td>${badge}</td><td>${money(c.bal)}</td><td>${c.lv?money(c.eq):'-'}</td><td class="${pn(c.fl)}">${c.lv?money(c.fl):'-'}</td><td class="${pn(c.dPL)}">${money(c.dPL)}</td><td>${rem(c.dlLim,c.dlUsed,c.dlP)}</td><td>${rem(c.mdLim,c.mdUsed,c.mdP)}</td><td>${c.lv?Number(a.live_positions||0):'-'}</td></tr>`;
+    }).join('')||'<tr><td colspan="9" class="muted center">Belum ada akun berjalan.</td></tr>';
+    setText('monClock','Diperbarui '+new Date().toLocaleTimeString('id-ID'));
+  }
   // --- Auto-refresh data live dari EA monitor (view-only, hanya baca) ---
   let liveBusy=false;
   async function refreshLive(){
     if(liveBusy||document.hidden||!sb||!ownerId)return;
     if(document.querySelector('.modal:not(.hidden)'))return;
     const cur=document.querySelector('.page:not(.hidden)')?.id;
-    if(!['global','accounts'].includes(cur))return;
+    if(!['global','accounts','monitor'].includes(cur))return;
     liveBusy=true;
     try{
       await loadAccounts();
       if(!accounts.some(hasLive))return;
       const open=[...document.querySelectorAll('details.more[open]')].map(d=>d.dataset.did);
-      ({global:renderGlobal,accounts:renderAccounts})[cur]?.();
+      ({global:renderGlobal,accounts:renderAccounts,monitor:renderMonitor})[cur]?.();
       open.forEach(i=>document.querySelector(`details.more[data-did="${CSS.escape(i)}"]`)?.setAttribute('open',''));
     }catch(e){console.warn('refreshLive',e)}finally{liveBusy=false}
   }
-  setInterval(refreshLive,20000);
+  setInterval(refreshLive,15000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshLive()});
   document.addEventListener('DOMContentLoaded',init);
 })();

@@ -189,3 +189,14 @@ details.more.bigMore{margin:14px 0}details.more.bigMore>summary{display:flex;ali
 .liveStrip small{display:block;color:var(--muted);font-size:11px}.liveStrip b{font-size:14px}
 @media(max-width:560px){.liveStrip{grid-template-columns:1fr 1fr}}
 @keyframes livePulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+/* --- Halaman Pantau --- */
+.monTable td,.monTable th{white-space:nowrap;vertical-align:middle}
+.monTable td small.monAge{display:block;font-size:11px;margin-top:2px}
+.monTable .liveBadge{margin-top:0}
+.monTable tr.warn{background:#1c170a}.monTable tr.danger{background:#2a1a1a}
+.monRem{min-width:130px}.monRem b{display:block}.monRem small{color:var(--muted);font-size:11px}
+.monBar{display:block;height:5px;margin:4px 0;border-radius:99px;background:#17201c;overflow:hidden}
+.monBar i{display:block;height:100%;background:var(--green)}
+.monRem.warn .monBar i{background:#e8c779}.monRem.danger .monBar i{background:var(--red)}
+.monRem.warn b{color:#e8c779}.monRem.danger b{color:var(--red)}
