@@ -129,7 +129,7 @@
   }
   function renderPropfirmStats(){
     const s=propfirmStats();
-    setText('gpTotal',s.total);setText('gpPass',s.pass);setText('gpFail',s.fail);
+    setText('gpTotal',s.total);setText('gpLive',accounts.filter(x=>!isArch(x)).length);setText('gpPass',s.pass);setText('gpFail',s.fail);
   }
   async function setAccountStatus(id,status){
     if(!user||!id)return;
@@ -185,7 +185,9 @@
       $('certGrid').innerHTML=`<div class="emptyState"><svg width="46" height="46" viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="16" cy="12" r="7" stroke="currentColor" stroke-width="1.6" opacity=".5"/><path d="M11 18 L8 27 L16 23 L24 27 L21 18" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" opacity=".5"/></svg><div>Belum ada sertifikat payout${user?'. Klik “+ Sertifikat” untuk menambahkan.':' yang diupload.'}</div></div>`;
       return;
     }
-    $('certGrid').innerHTML=certificates.map((c,idx)=>{
+    $('certGrid').innerHTML=certificates.map((c,idx)=>certCardHTML(c,idx)).join('');
+  }
+  function certCardHTML(c,idx,noDel){
       const a=accounts.find(x=>x.id===c.account_id);
       const isPdf=/pdf/i.test(c.file_type||'')||/\.pdf(\?|$)/i.test(c.file_url||'');
       return `<article class="certCard" style="animation-delay:${Math.min(idx,10)*.04}s">
@@ -194,10 +196,9 @@
           <div class="certTop"><b class="positive">${money(c.amount)}</b><span class="tag">${esc(c.firm||a?.firm||'—')}</span></div>
           <small>${esc(a?a.firm+' — '+a.account_name:'Tanpa akun')}</small>
           <small class="muted">${c.cert_date?new Date(c.cert_date).toLocaleDateString('id-ID'):'—'}${c.note?' · '+esc(c.note):''}</small>
-          <div class="certActions"><a href="${esc(c.file_url)}" target="_blank" rel="noopener" class="secondary">Lihat</a>${user?`<button class="secondary" data-delete-cert="${c.id}">Hapus</button>`:''}</div>
+          <div class="certActions"><a href="${esc(c.file_url)}" target="_blank" rel="noopener" class="secondary">Lihat</a>${user&&!noDel?`<button class="secondary" data-delete-cert="${c.id}">Hapus</button>`:''}</div>
         </div>
       </article>`;
-    }).join('');
   }
   function certErrText(err){
     const m=String(err?.message||err||'');
@@ -360,7 +361,20 @@
     const fs=fullStats(ideas,rOf),fa=fullStats(trades,plOf),names=STRATS.map(s=>s.k);
     $('gStatsS').innerHTML=statCards(fs,fmtR);drawChart($('equity'),fs.ser,fmtR);setText('equityLabel',fmtR(fs.net));valueClass('equityLabel',fs.net);
     $('stratTable').innerHTML=[...names,'Lainnya'].map(k=>{const r=ideas.filter(t=>k==='Lainnya'?!names.includes(t.strategy):t.strategy===k);if(k==='Lainnya'&&!r.length)return'';const s=fullStats(r,rOf);return `<tr class="${k==='Lainnya'?'':'clickRow'}" ${k==='Lainnya'?'':`data-strat="${esc(k)}"`}><td><b>${esc(k)}</b></td><td>${s.n}</td><td>${s.wr.toFixed(1)}%</td><td class="${pn(s.net)}">${fmtR(s.net)}</td><td>${pfT(s)}</td><td>${fmtR(s.exp)}</td><td class="negative">${fmtR(-s.dd)}</td></tr>`}).join('');
-    $('gStatsA').innerHTML=statCards(fa,money);drawChart($('equityAcc'),fa.ser,money);setText('equityAccLabel',money(fa.net));valueClass('equityAccLabel',fa.net);
+    $('gStatsA').innerHTML=statCards(fa,money);drawChart($('equityAcc'),fa.ser,money);setText('equityAccLabel',money(fa.net));valueClass('equityAccLabel',fa.net);renderHome(fs);
+  }
+  function renderHome(fs){
+    const fees=accounts.reduce((s,x)=>s+Number(x.purchase_fee||0),0),paid=payouts.filter(p=>String(p.status).toLowerCase()==='paid').reduce((s,p)=>s+Number(p.amount||0),0),net=paid-fees,ps=propfirmStats(),dn=ps.pass+ps.fail;
+    setText('gpPaid',money(paid));setText('gpNet',money(net));valueClass('gpNet',net);setText('gpROI',(fees?net/fees*100:0).toFixed(0)+'%');valueClass('gpROI',net);
+    setText('gpPassRate',(dn?ps.pass/dn*100:0).toFixed(0)+'%');setText('gpPassSub',ps.pass+' funded · '+ps.fail+' fail');
+    const has=fs.n>0;
+    setText('gStratNote',has?fs.n+' trade · '+fs.days+' hari trading'+(fs.n<30?' · sampel masih kecil':''):'Belum ada trade strategi');
+    $('gStratKpi').innerHTML=[['Win Rate',has?fs.wr.toFixed(1)+'%':'-',''],['Profit Factor',has?pfT(fs):'-',''],['Expectancy',has?fmtR(fs.exp):'-',pn(fs.exp)],['Net',has?fmtR(fs.net):'-',pn(fs.net)]].map(([l,v,c])=>`<div class="card mini"><small>${l}</small><strong class="${c}">${v}</strong></div>`).join('');
+    const cs=certificates.slice(0,3);
+    if(cs.length){$('gPayouts').innerHTML=cs.map((c,i)=>certCardHTML(c,i,true)).join('');show('gPayoutPanel',true)}else show('gPayoutPanel',false);
+    const live=accounts.filter(a=>!isArch(a)).sort((x,y)=>(balOf(y)-Number(y.account_size||0))-(balOf(x)-Number(x.account_size||0))).slice(0,3);
+    $('gLive').innerHTML=live.map(a=>{const st=canonicalStatus(a.status),size=Number(a.account_size||0),bal=balOf(a),prof=bal-size,tgt=size*Number(a.target_pct||0)/100,prog=tgt>0?Math.max(0,Math.min(100,prof/tgt*100)):0;
+      return `<div class="liveCard"><div class="row"><b>${esc(a.firm)} <span class="muted">#${esc(a.account_name)}</span></b><span class="status ${accountCategory(a.status)}">${esc(st)}</span></div><div class="row"><span class="muted">${money(size)}</span><b class="${pn(prof)}">${money(prof)}</b></div><div class="bar"><i style="width:${prog}%;background:#16D99A"></i></div><small class="muted">Target ${prog.toFixed(0)}%</small></div>`}).join('')||'<p class="muted">Belum ada akun berjalan.</p>';
   }
   function renderStrategies(){
     $('stratTabs').innerHTML=STRATS.map(s=>`<button class="navBtn ${s.k===curStrat?'active':''}" data-strat-tab="${esc(s.k)}">${esc(s.k)}</button>`).join('');
@@ -378,7 +392,7 @@
   function renderPropfirm(){
     const fees=accounts.reduce((a,x)=>a+Number(x.purchase_fee||0),0),paidAll=payouts.filter(x=>String(x.status).toLowerCase()==='paid'),pay=paidAll.reduce((a,x)=>a+Number(x.amount||0),0),pend=payouts.filter(x=>String(x.status).toLowerCase()==='pending').reduce((a,x)=>a+Number(x.amount||0),0),ps=propfirmStats(),net=pay-fees;
     setText('pfBought',accounts.length);setText('pfFees',money(-fees));setText('pfPaid',money(pay));setText('pfPending',money(pend));setText('pfNet',money(net));valueClass('pfNet',net);setText('pfROI',(fees?net/fees*100:0).toFixed(1)+'%');valueClass('pfROI',net);setText('pfFunded',ps.pass);setText('pfFail',ps.fail);
-    setText('pfLive',ps.active);setText('pfPassRate',(ps.pass+ps.fail?ps.pass/(ps.pass+ps.fail)*100:0).toFixed(1)+'%');setText('pfAvgPay',money(paidAll.length?pay/paidAll.length:0));setText('pfWithPay',accounts.filter(a=>paidAcc(a.id)>0).length);
+    setText('pfLive',accounts.filter(x=>!isArch(x)).length);setText('pfPassRate',(ps.pass+ps.fail?ps.pass/(ps.pass+ps.fail)*100:0).toFixed(1)+'%');setText('pfAvgPay',money(paidAll.length?pay/paidAll.length:0));setText('pfWithPay',accounts.filter(a=>paidAcc(a.id)>0).length);
     const fm={};accounts.forEach(a=>{const k=(a.firm||'—').trim()||'—',o=fm[k]=fm[k]||{n:0,fee:0,pay:0,pass:0,fail:0},c=accountCategory(a.status);o.n++;o.fee+=Number(a.purchase_fee||0);o.pay+=paidAcc(a.id);if(c==='pass')o.pass++;if(c==='fail')o.fail++});
     $('pfFirms').innerHTML=Object.entries(fm).sort((a,b)=>(b[1].pay-b[1].fee)-(a[1].pay-a[1].fee)).map(([k,o])=>{const n=o.pay-o.fee;return `<tr><td><b>${esc(k)}</b></td><td>${o.n}</td><td>${money(-o.fee)}</td><td>${money(o.pay)}</td><td class="${pn(n)}">${money(n)}</td><td>${(o.fee?n/o.fee*100:0).toFixed(0)}%</td><td>${o.pass} / ${o.fail}</td></tr>`}).join('')||'<tr><td colspan="7" class="muted center">Belum ada akun.</td></tr>';
     const mon={},add=(d,k,v)=>{const key=dayKey(d)?.slice(0,7);if(!key)return;(mon[key]=mon[key]||{fee:0,pay:0})[k]+=v};
@@ -445,7 +459,7 @@
     $('loginForm')?.addEventListener('submit',async e=>{e.preventDefault();msg('loginMsg','Login...');const {error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)msg('loginMsg',error.message);else show('loginModal',false)});
     document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.close,false)));
     document.querySelectorAll('#nav .navBtn').forEach(b=>b.addEventListener('click',()=>openPage(b.dataset.page)));
-    $('lightbox')?.addEventListener('click',()=>show('lightbox',false));
+    $('lightbox')?.addEventListener('click',()=>show('lightbox',false));$('gDetail')?.addEventListener('toggle',()=>{if($('gDetail').open)renderGlobal()});
     document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.modal:not(.hidden)').forEach(m=>m.classList.add('hidden'))});
     let rz;window.addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{const cur=document.querySelector('.page:not(.hidden)')?.id;({global:renderGlobal,strategies:renderStrategies})[cur]?.()},250)});
     $('search')?.addEventListener('input',renderJournal);$('jAcc')?.addEventListener('change',renderJournal);$('export')?.addEventListener('click',exportCSV);
@@ -469,7 +483,8 @@
       if(x=g('[data-acc-view]')){accView=x.dataset.accView;renderAccounts()}
       if(x=g('[data-jacc]')){pendJacc=x.dataset.jacc;openPage('journal')}
       if(x=g('[data-strat-tab]')){curStrat=x.dataset.stratTab;renderStrategies()}
-      if(x=g('[data-strat]')){curStrat=x.dataset.strat;openPage('strategies')}});
+      if(x=g('[data-strat]')){curStrat=x.dataset.strat;openPage('strategies')}
+      if(x=g('[data-go]'))openPage(x.dataset.go)});
   }
   document.addEventListener('DOMContentLoaded',init);
 })();

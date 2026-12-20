@@ -161,3 +161,21 @@ canvas{touch-action:pan-y;cursor:crosshair}
 .chkRow{display:flex;flex-wrap:wrap;gap:8px 18px}.cgF.hidden{display:none!important}
 #cgCap{min-height:120px;resize:vertical;line-height:1.5}
 #cgOut{transition:aspect-ratio .2s}
+
+/* V24: kontras tombol, safe-area (layar berponi), fokus keyboard, tinggi layar dinamis */
+body{min-height:100dvh}
+.header{padding-top:calc(14px + env(safe-area-inset-top,0px))}
+.nav{top:env(safe-area-inset-top,0px)}
+.wrap{padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);padding-bottom:calc(70px + env(safe-area-inset-bottom,0px))}
+button:focus-visible,a:focus-visible,summary:focus-visible,.navBtn:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+
+/* V25: halaman depan (KPI propfirm), akun berjalan, detail statistik */
+.heroStats.four{grid-template-columns:repeat(4,1fr)}
+.heroKpi b{font-size:28px}.heroStats.sub{margin-top:10px;padding-top:10px}.heroStats.sub b{font-size:18px}
+.kpiSub{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+.liveGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.liveCard{background:var(--s2);border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:7px;min-width:0}
+.liveCard .row{display:flex;justify-content:space-between;align-items:center;gap:8px}.liveCard .row b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+details.more.bigMore{margin:14px 0}details.more.bigMore>summary{display:flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line2);border-radius:10px;background:var(--s1);color:var(--text);font-weight:600;font-size:14px}
+@media(max-width:850px){.liveGrid{grid-template-columns:1fr}}
+@media(max-width:560px){.heroStats.four{grid-template-columns:1fr 1fr}.heroKpi b{font-size:24px}}
