@@ -364,24 +364,31 @@
   function groupBox(id,rows,fn,get,f){const m={};rows.forEach(t=>{const k=fn(t),v=get(t);(m[k]=m[k]||{n:0,w:0,s:0});m[k].n++;m[k].s+=v;if(v>0)m[k].w++});$(id).innerHTML=Object.entries(m).sort((a,b)=>b[1].s-a[1].s).map(([k,v])=>`<div class="trade"><div><b>${esc(k)}</b></div><small>${v.n} trade · ${(v.w/v.n*100).toFixed(0)}% WR · <b class="${pn(v.s)}">${f(v.s)}</b></small></div>`).join('')||'<p class="muted">Belum ada data.</p>'}
   function fillAccountSelects(){const o=accounts.map(a=>`<option value="${esc(a.id)}">${esc(a.firm)} — ${esc(a.account_name)}</option>`).join('');['pAccount','cAccount'].forEach(id=>{const s=$(id);if(!s)return;const old=s.value;s.innerHTML='<option value="">Pilih akun</option>'+o;if([...s.options].some(x=>x.value===old))s.value=old})}
 
+  let period='all';
+  const inP=r=>period==='all'?r:r.filter(t=>Date.now()-new Date(t.trade_date).getTime()<=Number(period)*864e5);
   function renderGlobal(){
-    const fs=fullStats(ideas,rOf),fa=fullStats(trades,plOf),names=STRATS.map(s=>s.k);
+    const I=inP(ideas),T=inP(trades),fs=fullStats(I,rOf),fa=fullStats(T,plOf),names=STRATS.map(s=>s.k),DAYS=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+    document.querySelectorAll('[data-period]').forEach(b=>b.classList.toggle('active',b.dataset.period===period));
     $('gStatsS').innerHTML=statCards(fs,fmtR);drawChart($('equity'),fs.ser,fmtR);setText('equityLabel',fmtR(fs.net));valueClass('equityLabel',fs.net);
-    $('stratTable').innerHTML=[...names,'Lainnya'].map(k=>{const r=ideas.filter(t=>k==='Lainnya'?!names.includes(t.strategy):t.strategy===k);if(k==='Lainnya'&&!r.length)return'';const s=fullStats(r,rOf);return `<tr class="${k==='Lainnya'?'':'clickRow'}" ${k==='Lainnya'?'':`data-strat="${esc(k)}"`}><td><b>${esc(k)}</b></td><td>${s.n}</td><td>${s.wr.toFixed(1)}%</td><td class="${pn(s.net)}">${fmtR(s.net)}</td><td>${pfT(s)}</td><td>${fmtR(s.exp)}</td><td class="negative">${fmtR(-s.dd)}</td></tr>`}).join('');
-    $('gStatsA').innerHTML=statCards(fa,money);drawChart($('equityAcc'),fa.ser,money);setText('equityAccLabel',money(fa.net));valueClass('equityAccLabel',fa.net);renderHome(fs);
+    $('stratTable').innerHTML=[...names,'Strategi Lain'].map(k=>{const o=k==='Strategi Lain',r=I.filter(t=>o?!names.includes(t.strategy):t.strategy===k);if(o&&!r.length)return'';const s=fullStats(r,rOf);return `<tr class="${o?'':'clickRow'}" ${o?'':`data-strat="${esc(k)}"`}><td><b>${esc(k)}</b>${s.n<10?' <span class="tag">sampel kecil</span>':''}</td><td>${s.n}</td><td>${s.wr.toFixed(1)}%</td><td class="${pn(s.net)}">${fmtR(s.net)}</td><td>${pfT(s)}</td><td>${fmtR(s.exp)}</td><td class="negative">${fmtR(-s.dd)}</td></tr>`}).join('');
+    $('gStatsA').innerHTML=statCards(fa,money);drawChart($('equityAcc'),fa.ser,money);setText('equityAccLabel',money(fa.net));valueClass('equityAccLabel',fa.net);
+    groupBox('gBySession',fs.rows,t=>t.session||'Tanpa session',rOf,fmtR);groupBox('gByDay',fs.rows,t=>DAYS[new Date(t.trade_date).getDay()],rOf,fmtR);groupBox('gByHour',fs.rows,t=>String(new Date(t.trade_date).getHours()).padStart(2,'0')+':00',rOf,fmtR);
+    renderHome(fs);
   }
   function renderHome(fs){
     const fees=accounts.reduce((s,x)=>s+Number(x.purchase_fee||0),0),paid=payouts.filter(p=>String(p.status).toLowerCase()==='paid').reduce((s,p)=>s+Number(p.amount||0),0),net=paid-fees,ps=propfirmStats(),dn=ps.pass+ps.fail;
     setText('gpPaid',money(paid));setText('gpNet',money(net));valueClass('gpNet',net);setText('gpROI',(fees?net/fees*100:0).toFixed(0)+'%');valueClass('gpROI',net);
     setText('gpPassRate',(dn?ps.pass/dn*100:0).toFixed(0)+'%');setText('gpPassSub',ps.pass+' funded · '+ps.fail+' fail');
-    const has=fs.n>0;
-    setText('gStratNote',has?fs.n+' trade · '+fs.days+' hari trading'+(fs.n<30?' · sampel masih kecil':''):'Belum ada trade strategi');
-    $('gStratKpi').innerHTML=[['Win Rate',has?fs.wr.toFixed(1)+'%':'-',''],['Profit Factor',has?pfT(fs):'-',''],['Expectancy',has?fmtR(fs.exp):'-',pn(fs.exp)],['Net',has?fmtR(fs.net):'-',pn(fs.net)]].map(([l,v,c])=>`<div class="card mini"><small>${l}</small><strong class="${c}">${v}</strong></div>`).join('');
+    const has=fs.n>0,pend=payouts.filter(p=>String(p.status).toLowerCase()==='pending').reduce((s,p)=>s+Number(p.amount||0),0);
+    setText('gpBE',net>=0?'✓ Modal sudah kembali':'Sisa '+money(-net)+' lagi');setText('gpPend','Pending '+money(pend));
+    const cur=(()=>{let k=0,sg=0;for(let q=fs.ser.length-1;q>=0;q--){const v=fs.ser[q].pl,s=v>0?1:v<0?-1:0;if(!s)break;if(!sg)sg=s;if(s!==sg)break;k++}return k?k+(sg>0?' menang':' kalah')+' beruntun':''})();
+    setText('gStratNote',has?fs.n+' trade · '+fs.days+' hari trading'+(fs.n<30?' · sampel masih kecil':'')+(cur?' · '+cur:''):'Belum ada trade strategi');
+    $('gStratKpi').innerHTML=[['Win Rate',has?fs.wr.toFixed(1)+'%':'-',''],['Profit Factor',has?pfT(fs):'-',''],['Expectancy',has?fmtR(fs.exp):'-',pn(fs.exp)],['Net',has?fmtR(fs.net):'-',pn(fs.net)],['Avg Win',has?fmtR(fs.avgW):'-','positive'],['Avg Loss',has?fmtR(-fs.avgL):'-','negative'],['Payoff',has&&fs.avgL?(fs.avgW/fs.avgL).toFixed(2)+'x':'-',''],['Max DD',has?fmtR(-fs.dd):'-',fs.dd?'negative':'']].map(([l,v,c])=>`<div class="card mini"><small>${l}</small><strong class="${c}">${v}</strong></div>`).join('');
     const cs=certificates.slice(0,3);
     if(cs.length){$('gPayouts').innerHTML=cs.map((c,i)=>certCardHTML(c,i,true)).join('');show('gPayoutPanel',true)}else show('gPayoutPanel',false);
-    const live=accounts.filter(a=>!isArch(a)).sort((x,y)=>(balOf(y)-Number(y.account_size||0))-(balOf(x)-Number(x.account_size||0))).slice(0,3);
-    $('gLive').innerHTML=live.map(a=>{const st=canonicalStatus(a.status),size=Number(a.account_size||0),bal=balOf(a),prof=bal-size,tgt=size*Number(a.target_pct||0)/100,prog=tgt>0?Math.max(0,Math.min(100,prof/tgt*100)):0;
-      return `<div class="liveCard"><div class="row"><b>${esc(a.firm)} <span class="muted">#${esc(a.account_name)}</span></b><span class="status ${accountCategory(a.status)}">${esc(st)}</span></div><div class="row"><span class="muted">${money(size)}</span><b class="${pn(prof)}">${money(prof)}</b></div><div class="bar"><i style="width:${prog}%;background:#16D99A"></i></div><small class="muted">Target ${prog.toFixed(0)}%</small></div>`}).join('')||'<p class="muted">Belum ada akun berjalan.</p>';
+    const live=accounts.filter(a=>!isArch(a)).sort((x,y)=>(balOf(y)-Number(y.account_size||0))-(balOf(x)-Number(x.account_size||0))).slice(0,6);
+    $('gLive').innerHTML=live.map(a=>{const as=stats(trades.filter(t=>t.account_id===a.id).map(t=>({pl:plOf(t)}))),st=canonicalStatus(a.status),size=Number(a.account_size||0),bal=balOf(a),prof=bal-size,tgt=size*Number(a.target_pct||0)/100,prog=tgt>0?Math.max(0,Math.min(100,prof/tgt*100)):0;
+      return `<div class="liveCard"><div class="row"><b>${esc(a.firm)} <span class="muted">#${esc(a.account_name)}</span></b><span class="status ${accountCategory(a.status)}">${esc(st)}</span></div><div class="row"><span class="muted">${money(size)}</span><b class="${pn(prof)}">${money(prof)}</b></div><small class="muted">${as.n} trade · WR ${as.wr.toFixed(0)}% · DD ${money(as.dd)}${hasLive(a)?' · '+(liveFresh(a)?'LIVE':'OFFLINE'):''}</small><div class="bar"><i style="width:${prog}%;background:#16D99A"></i></div><small class="muted">Target ${prog.toFixed(0)}%</small></div>`}).join('')||'<p class="muted">Belum ada akun berjalan.</p>';
   }
   function renderStrategies(){
     $('stratTabs').innerHTML=STRATS.map(s=>`<button class="navBtn ${s.k===curStrat?'active':''}" data-strat-tab="${esc(s.k)}">${esc(s.k)}</button>`).join('');
@@ -483,6 +490,7 @@
       if(x=g('[data-delete-trade]'))deleteTrade(x.dataset.deleteTrade);if(x=g('[data-edit-acc]'))editAcc(x.dataset.editAcc);
       if(x=g('[data-edit-idea]'))editIdea(x.dataset.editIdea);if(x=g('[data-delete-idea]'))deleteIdea(x.dataset.deleteIdea);
       if(x=g('[data-edit-account]'))editAccount(x.dataset.editAccount);if(x=g('[data-delete-account]'))removeAccount(x.dataset.deleteAccount);if(x=g('[data-delete-cert]'))deleteCertificate(x.dataset.deleteCert);
+      if(x=g('[data-period]')){period=x.dataset.period;renderGlobal()}if(x=g('[data-gtab]')){document.querySelectorAll('[data-gtab]').forEach(b=>b.classList.toggle('active',b===x));document.querySelectorAll('.gPane').forEach(p=>p.classList.toggle('hidden',p.id!=='gp_'+x.dataset.gtab))}
       if(x=g('.certThumb img')){$('lbImg').src=x.src;show('lightbox',true)}
       if(x=g('[data-adv]'))advanceAccount(x.dataset.adv);if(x=g('[data-fail]'))failAccount(x.dataset.fail);if(x=g('[data-react]'))reactivateAccount(x.dataset.react);if(x=g('[data-bal]'))setBalance(x.dataset.bal);
       if(x=g('[data-ea-j]'))openEaImport(x.dataset.eaJ.split(','),'j');if(x=g('[data-ea-s]'))openEaImport(x.dataset.eaS.split(','),'s');if(x=g('[data-ea-x]'))dismissEaTrade(x.dataset.eaX.split(','));

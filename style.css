@@ -207,3 +207,15 @@ details.more.bigMore{margin:14px 0}details.more.bigMore>summary{display:flex;ali
 .eiChk{display:flex;align-items:center;gap:8px;font-size:14px}.eiChk input{width:auto}
 #eaTrades .tradeAct{flex-wrap:wrap;align-items:center}
 .eaLines{grid-column:1/-1;display:grid;gap:4px}.eaLine{display:flex;justify-content:space-between;align-items:center;gap:10px}
+
+/* Dashboard v2: periode, tab, KPI, tata letak */
+.periodBar,.tabs{display:flex;gap:6px;overflow-x:auto;margin:0 0 12px;scrollbar-width:none}
+.periodBar .navBtn,.tabs .navBtn{border-color:var(--line);min-height:36px;font-size:13px}
+.tabs{margin-top:6px}
+.gPane.hidden{display:none}
+.kpiGrid{grid-template-columns:repeat(4,1fr)!important;gap:6px}
+.kpiGrid .card{padding:10px 8px}.kpiGrid .card small{font-size:10.5px}.kpiGrid .card strong{font-size:15px}
+.liveGrid{grid-template-columns:repeat(auto-fit,minmax(250px,1fr))!important}
+#stratTable td:first-child{position:sticky;left:0;background:var(--s1);z-index:1}
+#gDetail .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:600px){#gDetail .two{grid-template-columns:1fr}}
