@@ -1,5 +1,5 @@
-/* INZAKI TRADE - Generator Konten (V22). Membaca data portal lewat window.INZAKI_DATA() dan menggambar PNG (1080x1440 / 1080x1080 / 1080x1920).
-   V22: filter pair/akun/periode, template Progres Akun, Kurva Equity, Perbandingan Pair, Kalender, Payout, mode sensor, carousel, caption, ukuran. */
+/* INZAKI TRADE - Generator Konten (V23). Membaca data portal lewat window.INZAKI_DATA() dan menggambar PNG (1080x1440 / 1080x1080 / 1080x1920).
+   V23: template Winrate Strategi (statistik gabungan + peringkat per strategi). V22: filter pair/akun/periode, template Progres Akun, Kurva Equity, Perbandingan Pair, Kalender, Payout, mode sensor, carousel, caption, ukuran. */
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
 const MON=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
@@ -46,6 +46,7 @@ function accSub(){const d=D(),a=d.accounts.find(x=>String(x.id)===($('cgAcc')?$(
 const DEF={entry:['INZAKI ENTRY MODEL',e=>e?sym(e.strategy)+' · '+(e.session||'-')+' Session':'XAUUSD · London Session'],
   hasil:['HASIL TRADE',()=>''],
   hist:['HISTORY TRADE',()=>'Riwayat '+pairLabel()+' · '+perLabel()],
+  strategi:['WINRATE STRATEGI',()=>'Statistik per strategi · '+(($('cgPair')&&$('cgPair').value)?pairLabel()+' · ':'')+perLabel()],
   progres:['PROGRES AKUN',()=>accSub()],
   equity:['KURVA EQUITY',()=>pairLabel()+' · '+perLabel()],
   pairs:['PERBANDINGAN PAIR',()=>'Performa per pair · '+perLabel()],
@@ -59,9 +60,9 @@ const DEF={entry:['INZAKI ENTRY MODEL',e=>e?sym(e.strategy)+' · '+(e.session||'
   probabilitas:['PROBABILITAS LULUS',()=>'Simulasi Monte Carlo dari riwayat R'],
   kutipan:['DISIPLIN ADALAH EDGE YANG BERTUMBUH',()=>'Konsisten setiap sesi.'],
   edukasi:['TIPS RISK MANAGEMENT',()=>'Tetapkan risiko tetap per trade | Letakkan stop di titik invalidasi | Hitung ukuran lot dari jarak stop']};
-const LIVE_SUB=['hist','progres','equity','pairs','kalender','harian','bulanan'];
+const LIVE_SUB=['hist','strategi','progres','equity','pairs','kalender','harian','bulanan'];
 /* Kontrol yang relevan per template */
-const SHOW={cgE:['entry','hasil','mingguan','statistik','probabilitas'],cgSrc:['hist','equity','pairs','kalender','mingguan','harian','bulanan'],cgPair:['hist','equity','kalender','mingguan','harian','bulanan'],cgAcc:['hist','progres','equity','pairs','kalender','mingguan','harian','bulanan'],cgPer:['hist','equity','pairs'],cgRows:['hist'],cgPhase:['progres'],cgMonth:['kalender','bulanan'],cgDate:['harian'],cgPay:['payout'],cgFile:['entry','hasil','payout']};
+const SHOW={cgE:['entry','hasil','mingguan','statistik','probabilitas'],cgSrc:['hist','equity','pairs','kalender','mingguan','harian','bulanan'],cgPair:['hist','strategi','equity','kalender','mingguan','harian','bulanan'],cgAcc:['hist','progres','equity','pairs','kalender','mingguan','harian','bulanan'],cgPer:['hist','strategi','equity','pairs'],cgRows:['hist'],cgPhase:['progres'],cgMonth:['kalender','bulanan'],cgDate:['harian'],cgPay:['payout'],cgFile:['entry','hasil','payout']};
 function sync(){const T=$('cgT').value;Object.keys(SHOW).forEach(id=>{const l=$(id).closest('label');if(l)l.classList.toggle('hidden',!SHOW[id].includes(T))})}
 function ideaSel(){const s=$('cgE'),old=s.value;s.innerHTML='';D().ideas.slice().sort(byDate).slice(0,60).forEach(e=>{const o=document.createElement('option');o.value=e.id;o.textContent=sdate(e.trade_date)+' · '+e.strategy+' · '+fR(rOf(e));s.appendChild(o)});if(!s.options.length)s.innerHTML='<option value="">(belum ada trade)</option>';if(old&&[...s.options].some(o=>o.value===old))s.value=old}
 function pairSel(){const s=$('cgPair'),old=s.value,d=D(),set=new Set(BASEPAIRS);d.ideas.forEach(t=>set.add(pairOf(t)));d.trades.forEach(t=>set.add(pairOf(t)));set.delete('-');set.delete('');
@@ -266,6 +267,20 @@ async function build(T,UI){
     foot('Bootstrap 3.000× dari '+(r?r.n:0)+' trade. Estimasi, bukan jaminan');
     cap=capTxt(r&&r.n?['Peluang lulus challenge '+(r.sim.pass*100).toFixed(0)+'% (simulasi Monte Carlo dari '+r.n+' trade)']:['Probabilitas lulus'],e?pairOf(e):'')}
 
+  if(T==='strategi'){const rows=pick(d,'R',{pair:F.pair,per:F.per}),S=sts(rows,rOf),has=rows.length>0,m={};
+    rows.forEach(t=>{const k=String(t.strategy||'-').trim()||'-';(m[k]=m[k]||[]).push(t)});
+    const all=Object.entries(m).sort((a,b)=>b[1].length-a[1].length),list=all.slice(0,4),tp=rows.filter(t=>rOf(t)>0).length,sl=rows.filter(t=>rOf(t)<0).length,be=rows.length-tp-sl,ex=has?S.net/S.n:0;
+    x.fillStyle='#0f1a16';rr(x,56,312,968,210,32);x.fill();x.fillStyle=MU;x.font='600 24px Outfit';x.fillText('WIN RATE'+(F.pair?' · '+F.pair:''),92,362,560);
+    x.fillStyle=has?G:'#fff';x.font='800 100px Outfit';x.fillText(has?S.wr.toFixed(1)+'%':'-',92,445,520);
+    x.textAlign='right';x.fillStyle=MU;x.font='600 24px Outfit';x.fillText(S.n+' TRADE',988,362);x.fillStyle='#cfe8df';x.font='400 28px Outfit';x.fillText(has?tp+' TP · '+sl+' SL · '+be+' BE':'',988,445);x.textAlign='left';
+    tiles3(550,140,[['EXPECTANCY',has?fR(ex):'-',has&&ex>0?G:'#fff'],['PROFIT FACTOR',has?fpf(S):'-'],['NET',has?fR(S.net):'-',has&&S.net>0?G:'#fff']]);
+    if(!list.length)ph('Belum ada data strategi pada filter ini');
+    list.forEach(([k,r],i)=>{const q=sts(r,rOf),y=716+i*152;x.fillStyle='#0f1a16';rr(x,56,y,968,140,28);x.fill();
+      x.fillStyle='#fff';x.font='800 34px Outfit';x.fillText(k,92,y+36,520);x.fillStyle=MU;x.font='400 22px Outfit';x.fillText(q.n+' trade · PF '+fpf(q)+' · Exp '+fR(q.net/q.n),92,y+76,560);
+      x.textAlign='right';x.fillStyle=q.wr>=50?G:NEG;x.font='800 44px Outfit';x.fillText(q.wr.toFixed(0)+'%',988,y+38);x.fillStyle=q.net>=0?G:NEG;x.font='600 24px Outfit';x.fillText('Net '+fR(q.net),988,y+76);x.textAlign='left';bar(92,y+106,896,q.wr,G)});
+    foot(has&&S.n<30?'Sampel kecil ('+S.n+' trade), hasil belum signifikan. Bukan ajakan beli/jual':all.length>4?'4 strategi teratas dari '+all.length+'. Bukan ajakan beli/jual':'Hasil masa lalu tidak menjamin masa depan');
+    cap=capTxt(has?['Winrate strategi ('+perLabel()+(F.pair?' · '+F.pair:'')+')','Gabungan: WR '+S.wr.toFixed(1)+'% · Expectancy '+fR(ex)+' · PF '+fpf(S)+' · '+S.n+' trade'].concat(list.map(([k,r])=>{const q=sts(r,rOf);return k+': WR '+Math.round(q.wr)+'% · '+fR(q.net)+' · '+q.n+' trade'})):['Winrate strategi: belum ada data'],F.pair)}
+
   const out=compose(c,$('cgSize').value);
   return{blob:await toBlob(out),cap,size:$('cgSize').value};
 }
@@ -289,6 +304,9 @@ async function carousel(){
   }finally{btn.disabled=false;btn.innerHTML=old;queue()}
 }
 function bind(){
+  try{const sl=$('cgT');if(sl&&![...sl.options].some(o=>o.value==='strategi')){const o=document.createElement('option');o.value='strategi';o.textContent='Winrate Strategi';const ref=[...sl.options].find(z=>z.value==='statistik');if(ref&&ref.parentNode)ref.parentNode.insertBefore(o,ref);else sl.appendChild(o)}
+    const cks=document.querySelectorAll('.cgCk');if(cks.length&&!document.querySelector('.cgCk[value="strategi"]')){const first=cks[0],last=cks[cks.length-1],lf=first.closest('label')||first.parentElement,ll=last.closest('label')||last.parentElement,nn=lf.cloneNode(true),ni=nn.querySelector('.cgCk');ni.value='strategi';ni.checked=false;
+      const tx=[...nn.childNodes].filter(z=>z.nodeType===3&&z.textContent.trim());if(tx.length)tx[tx.length-1].textContent=' Winrate Strategi';else{const sp=nn.querySelector('span');if(sp)sp.textContent='Winrate Strategi'}ll.parentNode.insertBefore(nn,ll.nextSibling)}}catch(e){}
   ideaSel();pairSel();accSel();paySel();$('cgMonth').value=dk(new Date()).slice(0,7);$('cgDate').value=dk(new Date());sync();defaults();
   $('cgT').addEventListener('change',()=>{sync();defaults();queue()});$('cgE').addEventListener('change',()=>{defaults();queue()});
   ['cgSrc','cgPair','cgAcc','cgPer','cgRows','cgPhase','cgMonth','cgDate','cgPay','cgSize','cgCens'].forEach(i=>$(i).addEventListener('change',()=>{subOnly();queue()}));
