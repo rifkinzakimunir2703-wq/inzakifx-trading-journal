@@ -268,7 +268,11 @@
   let accView='live';
   const tradesPL=id=>trades.filter(t=>t.account_id===id).reduce((s,t)=>s+Number(t.pl||0),0);
   const hasBal=()=>accounts.some(a=>'current_balance' in a);
-  const balOf=a=>(a.current_balance!=null&&a.current_balance!=='')?Number(a.current_balance):Number(a.account_size||0)+tradesPL(a.id);
+  const hasLive=a=>a.live_balance!=null&&a.live_balance!==''&&a.live_equity!=null;
+  const liveAge=a=>a.live_updated_at?(Date.now()-new Date(a.live_updated_at).getTime())/1000:Infinity;
+  const liveFresh=a=>hasLive(a)&&liveAge(a)<=90;
+  const ageText=sec=>sec<60?Math.max(0,Math.round(sec))+' dtk lalu':sec<3600?Math.round(sec/60)+' mnt lalu':sec<86400?Math.round(sec/3600)+' jam lalu':Math.round(sec/86400)+' hari lalu';
+  const balOf=a=>hasLive(a)?Number(a.live_balance):(a.current_balance!=null&&a.current_balance!=='')?Number(a.current_balance):Number(a.account_size||0)+tradesPL(a.id);
   const isArch=a=>['Fail','Closed'].includes(canonicalStatus(a.status));
   const paidAcc=id=>payouts.filter(p=>p.account_id===id&&String(p.status).toLowerCase()==='paid').reduce((x,p)=>x+Number(p.amount||0),0);
   function accCard(a){
@@ -276,9 +280,12 @@
     const stepper=`<div class="phases">${i>=0?PHASES.map((p,j)=>`<span class="phase ${j===i?'on':j<i?'done':''}">${p}</span>`).join(''):`<span class="phase on">${st}</span>`}</div>`;
     const acts=i>=0?`${st==='Funded'?`<button class="primary" data-pay-acc="${id}"> Payout</button><button class="secondary" data-cert-acc="${id}"> Sertifikat</button>`:`<button class="primary" data-adv="${id}"> Lulus → ${PHASES[i+1]}</button>`}<button class="secondary" data-fail="${id}"> Fail</button><button class="secondary" data-bal="${id}"> Balance</button>`:`<button class="primary" data-react="${id}"> Aktifkan lagi</button>`;
     const tk=dayKey(new Date()),dayPL=trades.filter(t=>t.account_id===a.id&&dayKey(t.trade_date)===tk).reduce((x,t)=>x+Number(t.pl||0),0);
-    const startEq=bal-dayPL,base=startEq>0?startEq:size,dlLim=base*Number(a.daily_loss_pct||0)/100,mdLim=size*Number(a.max_dd_pct||0)/100,dlUsed=Math.max(0,-dayPL),mdUsed=Math.max(0,size-bal),pct=size>0?prof/size*100:0;
+    const lv=hasLive(a),eq=lv?Number(a.live_equity):bal,fl=lv?eq-bal:0,dsE=(lv&&a.live_day_start_equity!=null)?Number(a.live_day_start_equity):null,dPL=dsE!=null?eq-dsE:dayPL;
+    const startEq=dsE!=null?dsE:bal-dayPL,base=startEq>0?startEq:size,dlLim=base*Number(a.daily_loss_pct||0)/100,mdLim=size*Number(a.max_dd_pct||0)/100,dlUsed=Math.max(0,-dPL),mdUsed=Math.max(0,size-(lv?Math.min(eq,bal):bal)),pct=size>0?prof/size*100:0;
+    const fr=liveFresh(a),liveBadge=lv?`<span class="liveBadge ${fr?'on':'off'}" title="Update terakhir: ${esc(new Date(a.live_updated_at).toLocaleString('id-ID'))}"><i></i>${fr?'LIVE':'OFFLINE'} · ${ageText(liveAge(a))}</span>`:'';
+    const liveStrip=lv?`<div class="liveStrip"><div><small>Equity</small><b>${money(eq)}</b></div><div><small>Floating</small><b class="${pn(fl)}">${money(fl)}</b></div><div><small>P/L hari ini</small><b class="${pn(dPL)}">${money(dPL)}</b></div><div><small>Posisi terbuka</small><b>${Number(a.live_positions||0)}</b></div></div>`:'';
     const obj=(t,used,lim,col,ex)=>`<div class="obj"><div class="row"><b>${t}</b><span class="muted">Sisa ${money(Math.max(0,lim-used))}</span></div><div class="muted">${money(used)} dari batas ${money(lim)}${ex||''}</div><div class="bar"><i style="width:${lim>0?Math.min(100,used/lim*100):0}%;background:${used>=lim&&lim>0?'#f0766b':col}"></i></div></div>`;
-    return `<article class="panel accountCard"><div class="accountTop"><div><h2>${esc(a.firm)} <span class="muted">#${esc(a.account_name)}</span></h2><small>${money(size)} · ${esc(st)}${a.mt5_account?' · '+esc(disp(a.mt5_account)):''}</small></div><span class="status ${accountCategory(a.status)}">${esc(st)}</span></div><div class="kv2"><div><small>Balance${manual?' (manual)':''}</small><b>${money(bal)}</b></div><div><small>Profit target (${Number(a.target_pct||0)}%)</small><b>${prog.toFixed(0)}%</b></div><div><small>P&amp;L</small><b class="${pn(prof)}">${money(prof)}</b></div><div><small>Profit %</small><b class="${pn(pct)}">${pct.toFixed(1)}%</b></div></div>${stepper}<div class="objs">${obj('Max daily loss',dlUsed,dlLim,'#cfd8d3',` · equity awal hari ${money(base)}`)}${obj('Max loss',mdUsed,mdLim,'#cfd8d3')}<div class="obj"><div class="row"><b>Profit target</b><span class="muted">Progress ${prog.toFixed(0)}%</span></div><div class="muted">${money(Math.max(0,prof))} dari ${money(tgt)}</div><div class="bar"><i style="width:${prog}%;background:#16D99A"></i></div></div></div><details class="more"><summary>Detail keuangan</summary><div class="metricGrid"><div><small>Size</small><b>${money(size)}</b></div><div><small>Fee</small><b class="negative">${money(-fee)}</b></div><div><small>Payout</small><b class="positive">${money(paid)}</b></div><div><small>Net Cash</small><b class="${pn(net)}">${money(net)}</b></div><div><small>Trade</small><b>${s.n} · ${s.wr.toFixed(0)}% WR</b></div><div><small>Max DD</small><b>${Number(a.max_dd_pct||0)}%</b></div></div></details><div class="tradeAct" style="justify-content:flex-start"><button class="secondary" data-jacc="${id}">Jurnal akun</button></div><div class="accountActions adminOnly">${user?`${acts}<button class="secondary" data-edit-account="${id}">Edit</button><button class="secondary" data-delete-account="${id}">Hapus</button>`:''}</div></article>`;
+    return `<article class="panel accountCard"><div class="accountTop"><div><h2>${esc(a.firm)} <span class="muted">#${esc(a.account_name)}</span></h2><small>${money(size)} · ${esc(st)}${a.mt5_account?' · '+esc(disp(a.mt5_account)):''}</small>${liveBadge}</div><span class="status ${accountCategory(a.status)}">${esc(st)}</span></div><div class="kv2"><div><small>Balance${lv?'':manual?' (manual)':''}</small><b>${money(bal)}</b></div><div><small>Profit target (${Number(a.target_pct||0)}%)</small><b>${prog.toFixed(0)}%</b></div><div><small>P&amp;L</small><b class="${pn(prof)}">${money(prof)}</b></div><div><small>Profit %</small><b class="${pn(pct)}">${pct.toFixed(1)}%</b></div></div>${liveStrip}${stepper}<div class="objs">${obj('Max daily loss',dlUsed,dlLim,'#cfd8d3',` · equity awal hari ${money(base)}`)}${obj('Max loss',mdUsed,mdLim,'#cfd8d3')}<div class="obj"><div class="row"><b>Profit target</b><span class="muted">Progress ${prog.toFixed(0)}%</span></div><div class="muted">${money(Math.max(0,prof))} dari ${money(tgt)}</div><div class="bar"><i style="width:${prog}%;background:#16D99A"></i></div></div></div><details class="more" data-did="${id}"><summary>Detail keuangan</summary><div class="metricGrid"><div><small>Size</small><b>${money(size)}</b></div><div><small>Fee</small><b class="negative">${money(-fee)}</b></div><div><small>Payout</small><b class="positive">${money(paid)}</b></div><div><small>Net Cash</small><b class="${pn(net)}">${money(net)}</b></div><div><small>Trade</small><b>${s.n} · ${s.wr.toFixed(0)}% WR</b></div><div><small>Max DD</small><b>${Number(a.max_dd_pct||0)}%</b></div></div></details><div class="tradeAct" style="justify-content:flex-start"><button class="secondary" data-jacc="${id}">Jurnal akun</button></div><div class="accountActions adminOnly">${user?`${acts}<button class="secondary" data-edit-account="${id}">Edit</button><button class="secondary" data-delete-account="${id}">Hapus</button>`:''}</div></article>`;
   }
   function renderAccounts(){
     renderPropfirmStats();
@@ -486,5 +493,23 @@
       if(x=g('[data-strat]')){curStrat=x.dataset.strat;openPage('strategies')}
       if(x=g('[data-go]'))openPage(x.dataset.go)});
   }
+  // --- Auto-refresh data live dari EA monitor (view-only, hanya baca) ---
+  let liveBusy=false;
+  async function refreshLive(){
+    if(liveBusy||document.hidden||!sb||!ownerId)return;
+    if(document.querySelector('.modal:not(.hidden)'))return;
+    const cur=document.querySelector('.page:not(.hidden)')?.id;
+    if(!['global','accounts'].includes(cur))return;
+    liveBusy=true;
+    try{
+      await loadAccounts();
+      if(!accounts.some(hasLive))return;
+      const open=[...document.querySelectorAll('details.more[open]')].map(d=>d.dataset.did);
+      ({global:renderGlobal,accounts:renderAccounts})[cur]?.();
+      open.forEach(i=>document.querySelector(`details.more[data-did="${CSS.escape(i)}"]`)?.setAttribute('open',''));
+    }catch(e){console.warn('refreshLive',e)}finally{liveBusy=false}
+  }
+  setInterval(refreshLive,20000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshLive()});
   document.addEventListener('DOMContentLoaded',init);
 })();
